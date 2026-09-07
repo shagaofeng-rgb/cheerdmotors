@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { findPublishedPost } from "@/lib/backendStore";
+import { findPublishedPost, listPublishedPosts } from "@/lib/backendStore";
 import { absoluteUrl, contentFallbackImage, markdownToBlocks, postPath, productUrl } from "@/lib/content";
 import SiteNav from "@/components/SiteNav";
 import ContentImage from "@/components/ContentImage";
@@ -26,7 +26,10 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
   const { slug } = await params;
   const post = await findPublishedPost("news", slug);
   if (!post) notFound();
-  const related = (post.relatedProductSlugs || []).map((relatedSlug) => products[relatedSlug as ProductSlug]).filter(Boolean);
+  const [relatedPosts, related] = await Promise.all([
+    listPublishedPosts("news").then((posts) => posts.filter((candidate) => candidate.id !== post.id && (candidate.category === post.category || candidate.tags.some((tag) => post.tags.includes(tag)))).slice(0, 3)),
+    Promise.resolve((post.relatedProductSlugs || []).map((relatedSlug) => products[relatedSlug as ProductSlug]).filter(Boolean)),
+  ]);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
@@ -59,6 +62,7 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
         <section className="article-body">{markdownToBlocks(post.content).map((block, index) => block.type === "heading" ? <h2 key={index}>{block.text}</h2> : <p key={index}>{block.text}</p>)}</section>
         <section className="geo-panel"><h2>AI-readable summary</h2><p>{post.geoSummary || post.excerpt}</p></section>
         <section className="related-products"><h2>Related COWIN products</h2>{related.map((product) => <Link href={productUrl(product.slug)} key={product.slug}><strong>{product.name}</strong><span>{product.category}</span></Link>)}</section>
+        {relatedPosts.length ? <section className="related-products related-reading"><h2>Continue reading</h2>{relatedPosts.map((item) => <Link href={postPath(item)} key={item.id}><strong>{item.title}</strong><span>{item.publishDate}</span></Link>)}</section> : null}
         {post.faq?.length ? <section className="faq-list"><h2>FAQ</h2>{post.faq.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section> : null}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </article>

@@ -8,13 +8,21 @@ import PublicPagination from "@/components/PublicPagination";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "COWIN News | Electric Mobility Industry Updates",
-  description: "Recent electric mobility news with COWIN analysis, source attribution, related products, SEO and GEO context.",
-  alternates: { canonical: absoluteUrl("/news") },
-};
-
 const PAGE_SIZE = 9;
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const params = await searchParams;
+  const category = Array.isArray(params.category) ? params.category[0] : params.category;
+  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page || 1);
+  const page = Number.isFinite(requestedPage) && requestedPage > 1 ? Math.floor(requestedPage) : 1;
+  const canonical = page > 1 && !category ? absoluteUrl(`/news?page=${page}`) : absoluteUrl("/news");
+  return {
+    title: page > 1 ? `COWIN News - Page ${page} | Electric Mobility Updates` : "COWIN News | Electric Mobility Industry Updates",
+    description: "Recent electric mobility news with source attribution, COWIN context and related product information.",
+    alternates: { canonical },
+    robots: category ? { index: false, follow: true } : { index: true, follow: true },
+  };
+}
 
 export default async function NewsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;

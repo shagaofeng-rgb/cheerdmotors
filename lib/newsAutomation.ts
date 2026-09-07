@@ -14,10 +14,8 @@ const defaultFeeds = [
   "https://www.electrive.com/feed/",
 ];
 
-const relevanceTerms = [
-  "electric", "ev", "e-bike", "ebike", "mobility", "battery", "charging", "motor",
-  "motorcycle", "bike", "scooter", "wheelchair", "off-road", "vehicle", "transport",
-];
+const relevanceTerms = ["electric dirt bike", "e-bike", "ebike", "electric bike", "electric motorcycle", "motorcycle", "scooter", "wheelchair", "battery", "charging", "off-road", "micromobility"];
+const MIN_SOURCE_WORDS = 60;
 
 type FeedItem = {
   title: string;
@@ -147,26 +145,38 @@ function isWithinWindow(value: string) {
   return age >= -60 * 60 * 1000 && age <= sourceWindowHours() * 60 * 60 * 1000;
 }
 
-function isRelevant(item: FeedItem) {
+function wordCount(value: string) {
+  return cleanText(value).split(/\s+/).filter(Boolean).length;
+}
+
+function relevanceScore(item: FeedItem) {
   const text = `${item.title} ${item.description}`.toLowerCase();
-  return relevanceTerms.some((term) => text.includes(term));
+  const matches = relevanceTerms.filter((term) => text.includes(term)).length;
+  const productIntent = /rider|ride|range|charging|battery|power|torque|ownership|commut|off-road|mobility/.test(text) ? 2 : 0;
+  return matches * 3 + productIntent;
+}
+
+function isRelevant(item: FeedItem) {
+  return wordCount(item.description) >= MIN_SOURCE_WORDS && relevanceScore(item) >= 3;
 }
 
 function articleContent(item: FeedItem, relatedSlugs: ProductSlug[]) {
   const productNames = relatedSlugs.map((slug) => products[slug]?.name).filter(Boolean).join(", ");
-  const sourceSummary = cleanText(item.description, 320);
+  const primaryProduct = products[relatedSlugs[0]] || products.xceed;
+  const sourceSummary = cleanText(item.description, 900);
   const facts = sourceSummary
     ? `${item.sourceName} reported this electric mobility development: ${sourceSummary}`
     : `${item.sourceName} reported a recent development related to electric mobility.`;
-  const perspective = "For COWIN customers, the useful signal is how this development may affect range expectations, battery confidence, service support, ownership cost and model selection.";
-  const customerImpact = `Customers comparing ${productNames} can use this context to ask better questions about ride scenario, parts support, comfort, power and long-term maintenance.`;
-  const ourHelp = "COWIN connects product specifications, category pages and ownership support so customers can move from industry context to a practical product decision.";
+  const productContext = `${primaryProduct.name} is a ${primaryProduct.shortDescription || primaryProduct.description}. Its current product information includes ${primaryProduct.specs.join(", ")}.`;
+  const perspective = `This report is useful only where it changes a real buying or ownership decision. Readers should separate the source's reported facts from COWIN's product context, then compare riding conditions, charging access, service availability and the stated specifications of ${productNames}.`;
+  const customerImpact = `For customers comparing ${productNames}, the immediate question is not whether every industry development applies to every model. It is whether it changes the required ride scenario, battery care, parts support, comfort, power delivery or total ownership plan.`;
+  const ourHelp = `COWIN publishes current product specifications and support information so customers can compare a reported market development with a specific model. ${productContext}`;
   return {
     facts,
     perspective,
     customerImpact,
     ourHelp,
-    body: `## Original news fact summary\n\n${facts}\n\n## Why this matters\n\n${perspective}\n\n## Relationship to customers\n\n${customerImpact}\n\n## How COWIN can help\n\n${ourHelp}\n\n## Related products\n\nThis analysis is connected to ${productNames}.`,
+    body: `## What the original source reports\n\n${facts}\n\n## How to read this update\n\n${perspective}\n\n## Product decision context\n\n${customerImpact}\n\n## COWIN model context\n\n${ourHelp}\n\n## Questions to verify before a purchase\n\nConfirm the intended riding environment, charging routine, local requirements, available service support and the specifications on the individual product page. A market report is context, not a substitute for the model documentation.\n\n## Related products\n\nThis editorial context is connected to ${productNames}.`,
   };
 }
 
@@ -293,7 +303,7 @@ export async function runNewsAutomation(options: { dryRun?: boolean } = {}) {
       continue;
     }
     if (!isRelevant(item)) {
-      skipped.push(`Not relevant enough: ${item.title}`);
+      skipped.push(`Not relevant or detailed enough: ${item.title}`);
       continue;
     }
     if (knownSources.has(canonicalSourceUrl)) {
@@ -325,8 +335,8 @@ export async function runNewsAutomation(options: { dryRun?: boolean } = {}) {
       author: "COWIN Editorial Team",
       source: item.sourceName,
       tags: ["electric mobility", "industry news", ...relatedProductSlugs],
-      seoTitle: `${item.title.slice(0, 62)} | COWIN News`,
-      seoDescription: cleanText(`${content.facts} ${content.perspective}`, 155),
+      seoTitle: `${cleanText(item.title, 160)} | COWIN News`,
+      seoDescription: cleanText(`${item.title}. ${content.facts}`, 155),
       status: "published",
       createdAt,
       updatedAt: createdAt,
@@ -352,7 +362,7 @@ export async function runNewsAutomation(options: { dryRun?: boolean } = {}) {
       imageSourceUrl: primaryProduct.image,
       imagePageUrl: `/products/${primaryProduct.slug}`,
       automationStatus: "published",
-      relevanceScore: 70,
+      relevanceScore: relevanceScore(item),
       trustScore: sourceTrust,
       retryCount: 0,
     });

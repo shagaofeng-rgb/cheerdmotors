@@ -3,9 +3,13 @@ import { appendStoreLine, readStoreLines, readStoreObject, writeStoreObject } fr
 
 const GSC_STORE_FILE = "google-search-console.json";
 const GSC_SYNC_LOG_FILE = "google-search-sync-log.jsonl";
-const GOOGLE_SYNC_MINIMUM_INTERVAL_MS = 72 * 60 * 60 * 1000;
-const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+const GSC_SITEMAP_STORE_FILE = "google-search-sitemap-submission.json";
+// Vercel can start a scheduled job a few minutes after its CRON expression.
+// This 70-hour guard preserves a three-day cadence without skipping a run.
+const GOOGLE_SYNC_MINIMUM_INTERVAL_MS = 70 * 60 * 60 * 1000;
+const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const SITEMAP_VERSION = "2026-09-07";
 
 export type GoogleSearchRow = {
   keys: string[];
@@ -203,6 +207,39 @@ type GoogleSearchSyncLog = {
   rowCount?: number;
 };
 
+type GoogleSitemapSubmission = {
+  version: string;
+  submittedAt: string;
+  results: Array<{ sitemap: string; ok: boolean; status: number; error?: string }>;
+};
+
+function sitemapUrls() {
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://cheerdmotors.com").replace(/\/$/, "");
+  return [`${site}/sitemap.xml`, `${site}/sitemap-news.xml`, `${site}/sitemap-blog.xml`];
+}
+
+async function submitGoogleSitemap(accessToken: string, sitemap: string) {
+  const { siteUrl } = googleSearchConsoleStatus();
+  const response = await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(sitemap)}`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (response.ok) return { sitemap, ok: true, status: response.status };
+  const body = await response.json().catch(() => ({})) as { error?: { message?: string } };
+  return { sitemap, ok: false, status: response.status, error: body.error?.message || `Google sitemap submission failed: ${response.status}` };
+}
+
+export async function ensureGoogleSitemapsSubmitted() {
+  const stored = await readStoreObject<GoogleSitemapSubmission>(GSC_SITEMAP_STORE_FILE);
+  if (stored?.version === SITEMAP_VERSION && stored.results.every((result) => result.ok)) return { ...stored, skipped: true };
+  const accessToken = await getGoogleAccessToken();
+  const results = await Promise.all(sitemapUrls().map((sitemap) => submitGoogleSitemap(accessToken, sitemap)));
+  const submission: GoogleSitemapSubmission = { version: SITEMAP_VERSION, submittedAt: new Date().toISOString(), results };
+  await writeStoreObject(GSC_SITEMAP_STORE_FILE, submission);
+  return { ...submission, skipped: false };
+}
+
 export async function runScheduledGoogleSearchSync() {
   const at = new Date().toISOString();
   const logs = await readStoreLines<GoogleSearchSyncLog>(GSC_SYNC_LOG_FILE);
@@ -213,13 +250,20 @@ export async function runScheduledGoogleSearchSync() {
     return result;
   }
   try {
+    const sitemapSubmission = await ensureGoogleSitemapsSubmitted();
+    const sitemapFailures = sitemapSubmission.results.filter((result) => !result.ok);
+    if (sitemapFailures.length) {
+      const result = { ok: false, action: "failed" as const, at, reason: `Google sitemap submission failed: ${sitemapFailures.map((item) => item.error || item.status).join("; ")}` };
+      await appendStoreLine(GSC_SYNC_LOG_FILE, result);
+      return result;
+    }
     const snapshot = await syncGoogleSearchConsole();
     if (snapshot.error) {
       const result = { ok: false, action: "failed" as const, at, reason: snapshot.error };
       await appendStoreLine(GSC_SYNC_LOG_FILE, result);
       return result;
     }
-    const result = { ok: true, action: "synced" as const, at, reason: "Google Search Console data synchronized.", startDate: snapshot.startDate, endDate: snapshot.endDate, rowCount: snapshot.queryPages.length };
+    const result = { ok: true, action: "synced" as const, at, reason: sitemapSubmission.skipped ? "Google Search Console data synchronized." : "Google Search Console data synchronized and XML sitemaps submitted.", startDate: snapshot.startDate, endDate: snapshot.endDate, rowCount: snapshot.queryPages.length };
     await appendStoreLine(GSC_SYNC_LOG_FILE, result);
     return result;
   } catch (error) {

@@ -13,6 +13,34 @@ export function postPath(post: Pick<ContentPost, "type" | "slug">) {
   return `/${post.type}/${post.slug}`;
 }
 
+function normalizedPostTitle(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/**
+ * Keep manually published Blog posts available to readers, but do not put
+ * repeated titles in the XML sitemap. Google can then focus on the best,
+ * most recently updated version without deleting any CMS records.
+ */
+export function indexablePosts(posts: ContentPost[]) {
+  const seenBlogTitles = new Set<string>();
+  return [...posts]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .filter((post) => {
+      if (post.type !== "blog") return true;
+      const key = normalizedPostTitle(post.title);
+      if (!key || !seenBlogTitles.has(key)) {
+        seenBlogTitles.add(key);
+        return true;
+      }
+      return false;
+    });
+}
+
+export function isDuplicateBlogPost(post: ContentPost, posts: ContentPost[]) {
+  return post.type === "blog" && !indexablePosts(posts).some((candidate) => candidate.id === post.id);
+}
+
 export function contentFallbackImage(post: Pick<ContentPost, "type" | "relatedProductSlugs">) {
   const relatedSlug = post.relatedProductSlugs?.find((slug) => slug in products) as ProductSlug | undefined;
   return products[relatedSlug || (post.type === "news" ? "xceed" : "xcite")].image;

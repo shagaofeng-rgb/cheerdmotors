@@ -55,6 +55,18 @@ summary {
   outline-offset: 3px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .site-shell {
   min-height: 100vh;
   overflow: hidden;
@@ -2251,12 +2263,13 @@ summary {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 18px;
   padding: 0 20px clamp(58px, 7vw, 96px);
 }
 
-.content-pagination a,
-.content-pagination span {
+.content-pagination > a,
+.content-pagination > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2269,13 +2282,42 @@ summary {
   font-weight: 850;
 }
 
-.content-pagination span[aria-disabled="true"] {
+.content-pagination > span[aria-disabled="true"] {
   color: #89969c;
   background: #eef3f4;
 }
 
-.content-pagination strong {
-  font-size: 14px;
+.pagination-pages,
+.pagination-page-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pagination-pages {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.content-pagination .pagination-page-wrap > a,
+.content-pagination .pagination-page-wrap > strong {
+  display: inline-grid;
+  min-width: 38px;
+  place-items: center;
+  padding: 0 9px;
+}
+
+.content-pagination .pagination-page-wrap > strong {
+  min-height: 42px;
+  color: #031018;
+  background: var(--cyan);
+  border: 1px solid var(--cyan);
+  border-radius: 7px;
+}
+
+.pagination-page-wrap i {
+  color: #647072;
+  font-style: normal;
 }
 
 .form-notice {

@@ -8,13 +8,18 @@ import PublicPagination from "@/components/PublicPagination";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "COWIN Blog | Buying Guides and Product Knowledge",
-  description: "COWIN buying guides, product knowledge, ownership advice and electric mobility comparison content.",
-  alternates: { canonical: absoluteUrl("/blog") },
-};
-
 const PAGE_SIZE = 9;
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const params = await searchParams;
+  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page || 1);
+  const page = Number.isFinite(requestedPage) && requestedPage > 1 ? Math.floor(requestedPage) : 1;
+  return {
+    title: page > 1 ? `COWIN Blog - Page ${page} | Buying Guides` : "COWIN Blog | Buying Guides and Product Knowledge",
+    description: "COWIN buying guides, product knowledge, ownership advice and electric mobility comparison content.",
+    alternates: { canonical: absoluteUrl(page > 1 ? `/blog?page=${page}` : "/blog") },
+  };
+}
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
