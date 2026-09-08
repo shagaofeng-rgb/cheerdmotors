@@ -6,6 +6,7 @@ import { zhDevice, zhEventType } from "@/lib/adminZh";
 import { parseAdminTimeFilter, isInsideAdminTimeRange } from "@/lib/adminTimeFilter";
 import { readAnalyticsEvents } from "@/lib/commerceStore";
 import { buildVisitorJourney, channelForEvent } from "@/lib/trafficAnalytics";
+import { requireAdminSession } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ function displayTime(value: string) {
 }
 
 export default async function AdminVisitorDetailPage({ params, searchParams }: { params: Promise<{ visitorId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireAdminSession();
   const [{ visitorId }, query] = await Promise.all([params, searchParams]);
   const timeFilter = parseAdminTimeFilter(query, "all");
   const journey = buildVisitorJourney(await readAnalyticsEvents(), visitorId);
