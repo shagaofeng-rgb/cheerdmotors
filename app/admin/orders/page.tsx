@@ -15,7 +15,7 @@ function money(value: number) {
 
 export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
-  const query = parseAdminListQuery(params);
+  const query = parseAdminListQuery(params, 25);
   const timeFilter = parseAdminTimeFilter(params);
   const orders = (await readStoreOrders()).slice().reverse().filter((order) => {
     const needle = query.search.toLowerCase();
@@ -28,7 +28,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     <AdminShell active="orders">
       <div className="admin-title"><p className="eyebrow">订单管理</p><h1>订单管理</h1><p>前台结账、付款状态、物流、退款和客户信息都会同步到这里。</p><AdminTimeFilter action="/admin/orders" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="订单时间" summary={timeFilter.summary} /></div>
       <section className="admin-panel">
-        <AdminListControls action="/admin/orders" query={query} countries={countries} />
+        <AdminListControls action="/admin/orders" query={query} countries={countries} pageSizes={[10, 25, 50, 100]} />
         <div className="admin-table-wrap">
           <table>
             <thead><tr><th>订单号</th><th>客户</th><th>产品</th><th>金额</th><th>支付</th><th>物流</th><th>日期</th><th>操作</th></tr></thead>

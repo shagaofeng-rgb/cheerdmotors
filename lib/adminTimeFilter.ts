@@ -1,10 +1,16 @@
-export type AdminTimeRange = "day" | "week" | "month" | "year" | "custom";
+export type AdminTimeRange = "all" | "day" | "yesterday" | "week" | "last_week" | "month" | "last_month" | "last_7_days" | "last_30_days" | "year" | "custom";
 
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const rangeLabels: Record<AdminTimeRange, string> = {
+  all: "全部历史",
   day: "今天",
+  yesterday: "昨天",
   week: "本周",
+  last_week: "上周",
   month: "本月",
+  last_month: "上月",
+  last_7_days: "最近 7 天",
+  last_30_days: "最近 30 天",
   year: "今年",
   custom: "自定义",
 };
@@ -37,18 +43,33 @@ function endOfShanghaiDate(value: string | undefined, fallback: Date) {
   return parts ? toUtcFromShanghai(parts.year, parts.month, parts.day, 23, 59, 59, 999) : fallback;
 }
 
-export function parseAdminTimeFilter(searchParams: Record<string, string | string[] | undefined>) {
+export function parseAdminTimeFilter(searchParams: Record<string, string | string[] | undefined>, defaultRange: AdminTimeRange = "month") {
   const now = shanghaiNow();
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth();
   const day = now.getUTCDate();
   const dayOfWeek = now.getUTCDay() || 7;
   const rangeParam = Array.isArray(searchParams.range) ? searchParams.range[0] : searchParams.range;
-  const range = (["day", "week", "month", "year", "custom"].includes(rangeParam || "") ? rangeParam : "month") as AdminTimeRange;
+  const range = (["all", "day", "yesterday", "week", "last_week", "month", "last_month", "last_7_days", "last_30_days", "year", "custom"].includes(rangeParam || "") ? rangeParam : defaultRange) as AdminTimeRange;
   let from = toUtcFromShanghai(year, month, day);
   let to = toUtcFromShanghai(year, month, day, 23, 59, 59, 999);
+  if (range === "all") from = new Date(0);
   if (range === "week") from = toUtcFromShanghai(year, month, day - dayOfWeek + 1);
+  if (range === "yesterday") {
+    from = toUtcFromShanghai(year, month, day - 1);
+    to = toUtcFromShanghai(year, month, day - 1, 23, 59, 59, 999);
+  }
+  if (range === "last_week") {
+    from = toUtcFromShanghai(year, month, day - dayOfWeek - 6);
+    to = toUtcFromShanghai(year, month, day - dayOfWeek, 23, 59, 59, 999);
+  }
   if (range === "month") from = toUtcFromShanghai(year, month, 1);
+  if (range === "last_month") {
+    from = toUtcFromShanghai(year, month - 1, 1);
+    to = toUtcFromShanghai(year, month, 0, 23, 59, 59, 999);
+  }
+  if (range === "last_7_days") from = toUtcFromShanghai(year, month, day - 6);
+  if (range === "last_30_days") from = toUtcFromShanghai(year, month, day - 29);
   if (range === "year") from = toUtcFromShanghai(year, 0, 1);
   if (range === "custom") {
     const startParam = Array.isArray(searchParams.start) ? searchParams.start[0] : searchParams.start;
@@ -57,7 +78,13 @@ export function parseAdminTimeFilter(searchParams: Record<string, string | strin
     to = endOfShanghaiDate(endParam, to);
     if (from > to) [from, to] = [to, from];
   }
-  const start = dateInputValue(from);
-  const end = dateInputValue(to);
-  return { range, start, end, from, to, timezone: "Asia/Shanghai", summary: `${rangeLabels[range]} | ${start} 至 ${end} | 北京时间` };
+  const start = range === "all" ? "" : dateInputValue(from);
+  const end = range === "all" ? "" : dateInputValue(to);
+  const summary = range === "all" ? "全部历史数据 | 北京时间" : `${rangeLabels[range]} | ${start} 至 ${end} | 北京时间`;
+  return { range, start, end, from, to, timezone: "Asia/Shanghai", summary };
+}
+
+export function isInsideAdminTimeRange(timestamp: string, filter: Pick<ReturnType<typeof parseAdminTimeFilter>, "from" | "to">) {
+  const time = new Date(timestamp).getTime();
+  return !Number.isNaN(time) && time >= filter.from.getTime() && time <= filter.to.getTime();
 }

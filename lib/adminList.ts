@@ -6,22 +6,32 @@ export type AdminListQuery = {
   channel: string;
   quality: string;
   classification: string;
+  status: string;
+  range: string;
+  start: string;
+  end: string;
+  sort: string;
 };
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] || "" : value || "";
 }
 
-export function parseAdminListQuery(params: Record<string, string | string[] | undefined>): AdminListQuery {
+export function parseAdminListQuery(params: Record<string, string | string[] | undefined>, defaultPageSize = 20): AdminListQuery {
   const size = Number(first(params.pageSize));
   return {
     page: Math.max(1, Number(first(params.page)) || 1),
-    pageSize: [25, 50, 100].includes(size) ? size : 25,
+    pageSize: [10, 20, 25, 50, 100].includes(size) ? size : defaultPageSize,
     search: first(params.search).trim().slice(0, 120),
     country: first(params.country).trim().slice(0, 80),
     channel: first(params.channel).trim().slice(0, 80),
     quality: first(params.quality).trim().slice(0, 40),
     classification: first(params.classification).trim().slice(0, 40),
+    status: first(params.status).trim().slice(0, 40),
+    range: first(params.range).trim().slice(0, 40),
+    start: first(params.start).trim().slice(0, 10),
+    end: first(params.end).trim().slice(0, 10),
+    sort: first(params.sort).trim().slice(0, 40),
   };
 }
 

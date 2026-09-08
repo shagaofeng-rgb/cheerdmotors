@@ -145,6 +145,7 @@ export type CustomerLead = {
   lastActiveTime: string;
   trafficSource: string;
   notes: string;
+  visitorIds: string[];
 };
 
 function now() {
@@ -339,6 +340,7 @@ export function buildCustomerLeads(orders: StoreOrder[], events: AnalyticsEvent[
     lastActiveTime: order.updatedAt || order.createdAt,
     trafficSource: "网站结账",
     notes: order.customer.message || order.logisticsStatus,
+    visitorIds: [],
   }));
   const eventLeads = events
     .filter((event) => /checkout|commerce_click|contact/i.test(event.type))
@@ -361,9 +363,37 @@ export function buildCustomerLeads(orders: StoreOrder[], events: AnalyticsEvent[
         lastActiveTime: event.timestamp,
         trafficSource: event.referrer || "直接访问",
         notes: String(payload.message || `最后访问页面：${event.page}`),
+        visitorIds: [event.visitorId].filter(Boolean),
       };
     });
-  return [...orderLeads, ...eventLeads].sort((a, b) => b.lastActiveTime.localeCompare(a.lastActiveTime));
+  const statusWeight: Record<CustomerLead["status"], number> = { "New Lead": 1, "Contact Captured": 2, Abandoned: 3, "Order Created": 4, "Payment Pending": 5, Paid: 6 };
+  const grouped = new Map<string, CustomerLead>();
+  [...orderLeads, ...eventLeads].forEach((lead) => {
+    const email = lead.email.trim().toLowerCase();
+    const phone = lead.phone.replace(/[^0-9+]/g, "");
+    const key = email ? `email:${email}` : phone ? `phone:${phone}` : `visitor:${lead.visitorIds[0] || lead.id}`;
+    const previous = grouped.get(key);
+    if (!previous) {
+      grouped.set(key, lead);
+      return;
+    }
+    const newer = lead.lastActiveTime > previous.lastActiveTime ? lead : previous;
+    const older = newer === lead ? previous : lead;
+    grouped.set(key, {
+      ...newer,
+      name: newer.name || older.name,
+      email: newer.email || older.email,
+      phone: newer.phone || older.phone,
+      company: newer.company || older.company,
+      country: newer.country || older.country,
+      status: statusWeight[lead.status] > statusWeight[previous.status] ? lead.status : previous.status,
+      interestedProducts: [...new Set([...previous.interestedProducts, ...lead.interestedProducts])],
+      cartItems: [...new Set([...previous.cartItems, ...lead.cartItems])],
+      visitorIds: [...new Set([...previous.visitorIds, ...lead.visitorIds])],
+      notes: newer.notes || older.notes,
+    });
+  });
+  return [...grouped.values()].sort((a, b) => b.lastActiveTime.localeCompare(a.lastActiveTime));
 }
 
 function buildFunnel(events: AnalyticsEvent[], orders: StoreOrder[]) {

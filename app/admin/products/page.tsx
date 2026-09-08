@@ -1,6 +1,10 @@
 import AdminShell from "@/components/AdminShell";
 import { zhPublishStatus } from "@/lib/adminZh";
 import { listAdminCategories, listAdminProducts } from "@/lib/backendStore";
+import AdminTimeFilter from "@/components/AdminTimeFilter";
+import { parseAdminTimeFilter, isInsideAdminTimeRange } from "@/lib/adminTimeFilter";
+import { AdminListControls, AdminPagination } from "@/components/AdminListControls";
+import { paginate, parseAdminListQuery } from "@/lib/adminList";
 
 export const dynamic = "force-dynamic";
 
@@ -8,11 +12,16 @@ function usd(cents: number) {
   return cents ? `USD ${(cents / 100).toLocaleString()}` : "-";
 }
 
-export default async function AdminProductsPage() {
+export default async function AdminProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const query = parseAdminListQuery(params, 20);
+  const timeFilter = parseAdminTimeFilter(params, "all");
   const [products, categories] = await Promise.all([listAdminProducts(), listAdminCategories()]);
+  const rows = products.filter((product) => isInsideAdminTimeRange(product.updatedAt, timeFilter) && (!query.search || `${product.name} ${product.slug} ${product.sku} ${product.categoryName}`.toLowerCase().includes(query.search.toLowerCase())) && (!query.status || product.status === query.status)).sort((a, b) => query.sort === "name_asc" ? a.name.localeCompare(b.name) : b.updatedAt.localeCompare(a.updatedAt));
+  const page = paginate(rows, query);
   return (
     <AdminShell active="products">
-      <div className="admin-title"><p className="eyebrow">Product CMS</p><h1>产品管理</h1><p>按商城站逻辑管理产品草稿、发布状态、SKU、库存、价格、媒体图和 SEO 字段。</p></div>
+      <div className="admin-title"><p className="eyebrow">Product CMS</p><h1>产品管理</h1><p>按商城站逻辑管理产品草稿、发布状态、SKU、库存、价格、媒体图和 SEO 字段。</p><AdminTimeFilter action="/admin/products" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="产品更新时间" summary={timeFilter.summary} /></div>
       <section className="admin-panel admin-guidance-panel">
         <article><span>1</span><strong>保存草稿</strong><p>先录入产品资料、图片、价格、库存和 SEO。</p></article>
         <article><span>2</span><strong>发布产品</strong><p>状态改为已发布后，作为前台展示和商城下单数据。</p></article>
@@ -46,12 +55,13 @@ export default async function AdminProductsPage() {
         </form>
       </section>
       <section className="admin-panel">
-        <div><p className="eyebrow">产品数据库</p><h2>{products.length} 条产品记录</h2></div>
+        <div><p className="eyebrow">产品数据库</p><h2>{rows.length} 条产品记录</h2></div>
+        <AdminListControls action="/admin/products" query={query} statuses={["draft", "published", "unpublished", "scheduled", "archived"]} sortOptions={[{ value: "updated_desc", label: "最近更新" }, { value: "name_asc", label: "产品名称" }]} />
         <div className="admin-table-wrap">
           <table>
             <thead><tr><th>产品</th><th>分类</th><th>价格</th><th>库存</th><th>媒体</th><th>状态</th><th>SEO</th></tr></thead>
             <tbody>
-              {products.length ? products.map((product) => (
+              {page.items.length ? page.items.map((product) => (
                 <tr key={product.id}>
                   <td><strong>{product.name}</strong><br /><small>{product.slug} | {product.sku}</small></td>
                   <td>{product.categoryName}</td>
@@ -61,10 +71,11 @@ export default async function AdminProductsPage() {
                   <td><span className={`admin-status ${product.status}`}>{zhPublishStatus(product.status)}</span></td>
                   <td>{product.seoTitle || "-"}<br /><small>{product.seoDescription || "未填写 Meta Description"}</small></td>
                 </tr>
-              )) : <tr><td colSpan={7}>暂无产品数据。</td></tr>}
+              )) : <tr><td colSpan={7}>没有符合条件的产品数据。</td></tr>}
             </tbody>
           </table>
         </div>
+        <AdminPagination action="/admin/products" query={query} {...page} />
       </section>
     </AdminShell>
   );

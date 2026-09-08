@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CreditCard, ShieldCheck } from "lucide-react";
 import { useRef, useState } from "react";
 import type { SiteProduct } from "@/lib/site";
+import CustomerJourneyFields from "@/components/CustomerJourneyFields";
 
 type Props = {
   product: SiteProduct | null;
@@ -76,6 +77,7 @@ export default function CheckoutClient({ product, quantity, variantId, existingO
           <input type="hidden" name="variantId" value={variant?.id || ""} />
           <input type="hidden" name="quantity" value={safeQuantity} />
           <input type="hidden" name="paymentMethod" value="card" />
+          <CustomerJourneyFields />
           <label>Name<input name="name" required autoComplete="name" /></label>
           <label>Email<input name="email" type="email" required autoComplete="email" /></label>
           <label>Phone<input name="phone" autoComplete="tel" /></label>

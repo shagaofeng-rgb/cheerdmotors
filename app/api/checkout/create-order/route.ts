@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return Response.json({ message: error instanceof Error ? error.message : "Unable to create order" }, { status: 400 });
   }
   try {
-    await appendAnalyticsEvent({ id: `${Date.now()}-order-created`, type: "order_created", visitorId: str(payload.visitorId) || "checkout", sessionId: order.id, page: "/checkout", pageTitle: "Checkout order created", referrer: "", country: order.customer.country, city: "", device: "Unknown", browser: "Checkout", os: "Unknown", timestamp: new Date().toISOString(), payload: { orderId: order.id, productSlug } });
+    await appendAnalyticsEvent({ id: `${Date.now()}-order-created`, type: "order_created", visitorId: str(payload.visitorId) || "checkout", sessionId: str(payload.sessionId) || order.id, page: "/checkout", pageTitle: "Checkout order created", referrer: str(payload.referrer), country: order.customer.country, city: "", device: str(payload.device) || "Unknown", browser: str(payload.browser) || "Checkout", os: str(payload.os) || "Unknown", timestamp: new Date().toISOString(), payload: { orderId: order.id, productSlug, name: order.customer.name, email: order.customer.email, phone: order.customer.phone, company: order.customer.company } });
   } catch {
     // The order is durable already; analytics must not turn a successful order into a retry and duplicate it.
   }

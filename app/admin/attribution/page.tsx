@@ -2,6 +2,8 @@ import AdminShell from "@/components/AdminShell";
 import AdminTimeFilter from "@/components/AdminTimeFilter";
 import { parseAdminTimeFilter } from "@/lib/adminTimeFilter";
 import { getAdminDashboardData } from "@/lib/backendStore";
+import { AdminListControls, AdminPagination } from "@/components/AdminListControls";
+import { paginate, parseAdminListQuery } from "@/lib/adminList";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +14,12 @@ function countRows(values: string[]) {
 }
 
 export default async function AdminAttributionPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const timeFilter = parseAdminTimeFilter(await searchParams);
+  const params = await searchParams;
+  const timeFilter = parseAdminTimeFilter(params);
+  const query = parseAdminListQuery(params, 20);
   const data = await getAdminDashboardData({ from: timeFilter.from, to: timeFilter.to });
-  const pages = data.traffic.landingPages;
+  const pages = data.traffic.landingPages.filter((row) => !query.search || row.label.toLowerCase().includes(query.search.toLowerCase()));
+  const page = paginate(pages, query);
   const devices = countRows(data.allEvents.filter((event) => data.events.some((row) => row.id === event.id)).map((event) => event.device || "Unknown"));
   const productInterest = data.popularProducts;
 
@@ -43,9 +48,11 @@ export default async function AdminAttributionPage({ searchParams }: { searchPar
       </section>
       <section className="admin-panel">
         <div><p className="eyebrow">页面归因</p><h2>访问路径排行</h2></div>
+        <AdminListControls action="/admin/attribution" query={query} pageSizes={[10, 20, 50, 100]} />
         <div className="admin-bar-list">
-          {pages.length ? pages.map((row) => <p key={row.label}><span>{row.label}</span><strong>{row.value}</strong></p>) : <p><span>暂无页面数据</span><strong>0</strong></p>}
+          {page.items.length ? page.items.map((row) => <p key={row.label}><span>{row.label}</span><strong>{row.value}</strong></p>) : <p><span>暂无页面数据</span><strong>0</strong></p>}
         </div>
+        <AdminPagination action="/admin/attribution" query={query} {...page} />
       </section>
     </AdminShell>
   );

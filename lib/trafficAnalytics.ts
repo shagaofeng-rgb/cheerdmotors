@@ -32,6 +32,17 @@ export type VisitorProfile = {
   quality: TrafficQuality;
   classification: "新访客" | "回访客" | "高意向" | "已留资";
   interestedProducts: string[];
+  customerName: string;
+  email: string;
+  phone: string;
+  company: string;
+};
+
+export type VisitorJourney = {
+  profile: VisitorProfile | null;
+  linkedVisitorIds: string[];
+  events: EnrichedAnalyticsEvent[];
+  sessions: Array<{ id: string; startedAt: string; endedAt: string; events: EnrichedAnalyticsEvent[] }>;
 };
 
 const BOT_PATTERN = /(?:bot\b|crawler|spider|headless|lighthouse|pagespeed|prerender|puppeteer|playwright|cypress|selenium|phantomjs|curl\/|wget\/)/i;
@@ -92,6 +103,28 @@ function sortedEvents(events: AnalyticsEvent[]) {
   return [...events].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
 
+function contactIdentity(event: AnalyticsEvent) {
+  const payload = event.payload || {};
+  const email = String(payload.email || "").trim().toLowerCase();
+  const phone = String(payload.phone || "").replace(/[^0-9+]/g, "");
+  return {
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
+    phone: phone.length >= 6 ? phone : "",
+    name: String(payload.name || "").trim().slice(0, 120),
+    company: String(payload.company || "").trim().slice(0, 120),
+  };
+}
+
+function identitiesFor(events: AnalyticsEvent[]) {
+  const identities = events.map(contactIdentity);
+  return {
+    email: identities.map((item) => item.email).find(Boolean) || "",
+    phone: identities.map((item) => item.phone).find(Boolean) || "",
+    name: identities.map((item) => item.name).find(Boolean) || "",
+    company: identities.map((item) => item.company).find(Boolean) || "",
+  };
+}
+
 export function buildVisitorProfiles(events: AnalyticsEvent[]): VisitorProfile[] {
   const groups = new Map<string, AnalyticsEvent[]>();
   events.filter(isRealEvent).forEach((event) => groups.set(event.visitorId, [...(groups.get(event.visitorId) || []), event]));
@@ -103,6 +136,7 @@ export function buildVisitorProfiles(events: AnalyticsEvent[]): VisitorProfile[]
     const hasLead = rows.some((event) => /contact|checkout|order/i.test(event.type));
     const classification: VisitorProfile["classification"] = hasLead ? "已留资" : sessions.size > 1 ? "回访客" : productInterest.length || rows.some((event) => event.page.includes("/checkout")) ? "高意向" : "新访客";
     const enriched = enrichEvent(latest);
+    const identity = identitiesFor(rows);
     return {
       visitorId,
       firstSeen: rows[0].timestamp,
@@ -118,8 +152,41 @@ export function buildVisitorProfiles(events: AnalyticsEvent[]): VisitorProfile[]
       quality: enriched.trafficQuality!,
       classification,
       interestedProducts: productInterest,
+      customerName: identity.name,
+      email: identity.email,
+      phone: identity.phone,
+      company: identity.company,
     };
   }).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen));
+}
+
+export function buildVisitorJourney(events: AnalyticsEvent[], visitorId: string): VisitorJourney {
+  const realEvents = events.filter(isRealEvent);
+  const directEvents = realEvents.filter((event) => event.visitorId === visitorId);
+  const initialIdentity = identitiesFor(directEvents);
+  const identityMatches = (event: AnalyticsEvent) => {
+    const identity = contactIdentity(event);
+    return Boolean((initialIdentity.email && identity.email === initialIdentity.email) || (initialIdentity.phone && identity.phone === initialIdentity.phone));
+  };
+  const linkedVisitorIds = new Set(directEvents.map((event) => event.visitorId));
+  if (initialIdentity.email || initialIdentity.phone) {
+    realEvents.filter(identityMatches).forEach((event) => linkedVisitorIds.add(event.visitorId));
+  }
+  const rows = sortedEvents(realEvents.filter((event) => linkedVisitorIds.has(event.visitorId))).map(enrichEvent);
+  const sessionGroups = new Map<string, EnrichedAnalyticsEvent[]>();
+  rows.forEach((event) => {
+    const key = event.sessionId || `session-${event.id}`;
+    sessionGroups.set(key, [...(sessionGroups.get(key) || []), event]);
+  });
+  const sessions = [...sessionGroups.entries()]
+    .map(([id, sessionEvents]) => ({ id, startedAt: sessionEvents[0].timestamp, endedAt: sessionEvents.at(-1)!.timestamp, events: [...sessionEvents].reverse() }))
+    .sort((a, b) => b.endedAt.localeCompare(a.endedAt));
+  return {
+    profile: buildVisitorProfiles(events).find((profile) => profile.visitorId === visitorId) || null,
+    linkedVisitorIds: [...linkedVisitorIds].sort(),
+    events: [...rows].reverse(),
+    sessions,
+  };
 }
 
 export function groupCounts(values: string[]) {

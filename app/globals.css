@@ -1941,9 +1941,118 @@ summary {
   gap: 8px;
 }
 
+.admin-pagination .admin-page-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-pagination .admin-page-number a {
+  min-width: 40px;
+  color: #24313a;
+  background: #fff;
+  border: 1px solid rgba(8, 28, 36, 0.14);
+}
+
+.admin-pagination .admin-page-number strong {
+  display: inline-grid;
+  min-width: 40px;
+  min-height: 40px;
+  place-items: center;
+  color: #031018;
+  background: var(--cyan);
+  border-radius: 6px;
+}
+
+.admin-pagination .admin-page-number i {
+  color: #637079;
+  font-style: normal;
+}
+
 .admin-pagination .is-disabled {
   pointer-events: none;
   opacity: 0.45;
+}
+
+.admin-row-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  color: #004b59;
+  background: #e5f8fa;
+  border: 1px solid rgba(0, 168, 193, 0.28);
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.admin-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.visitor-journey-list {
+  display: grid;
+  gap: 14px;
+}
+
+.visitor-journey-list > article {
+  overflow: hidden;
+  border: 1px solid rgba(8, 28, 36, 0.1);
+  border-radius: 8px;
+}
+
+.visitor-journey-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  color: #0b222a;
+  background: #f3f8f8;
+}
+
+.visitor-journey-list header span,
+.visitor-journey-list li small {
+  color: #617078;
+  font-size: 12px;
+}
+
+.visitor-journey-list ol {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visitor-journey-list li {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.35fr) 1fr;
+  gap: 14px;
+  padding: 14px 16px;
+  border-top: 1px solid rgba(8, 28, 36, 0.08);
+}
+
+.visitor-journey-list time {
+  color: #53636b;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.visitor-journey-list li > div {
+  display: grid;
+  gap: 4px;
+}
+
+.visitor-journey-list li > div span {
+  overflow-wrap: anywhere;
+  color: #0a434f;
+  font-size: 13px;
 }
 
 .admin-trend-list {
@@ -4217,6 +4326,20 @@ summary {
   .admin-pagination a,
   .admin-quick-links a {
     flex: 1;
+  }
+
+  .admin-pagination .admin-page-number {
+    width: auto;
+  }
+
+  .visitor-journey-list header,
+  .admin-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .visitor-journey-list li {
+    grid-template-columns: 1fr;
   }
 
   .content-nav {

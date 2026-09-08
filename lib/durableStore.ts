@@ -13,6 +13,9 @@ const LOCAL_DATA_DIR = process.env.VERCEL ? path.join("/tmp", "cheerdmotors-comm
 const KV_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/$/, "");
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
 const STORE_PREFIX = process.env.COMMERCE_STORE_PREFIX || "cheerdmotors-commerce";
+const READ_CACHE_TTL_MS = 2_000;
+const readCache = new Map<string, { value: string | null; expiresAt: number }>();
+const pendingReads = new Map<string, Promise<string | null>>();
 
 export function durableStoreConfigured() {
   return Boolean(KV_URL && KV_TOKEN);
@@ -47,7 +50,7 @@ async function kvPipeline<T>(commands: string[][]) {
   const body = JSON.stringify(commands);
   let lastError: unknown;
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
     try {
       const response = await fetch(`${KV_URL}/pipeline`, {
         method: "POST",
@@ -67,17 +70,38 @@ async function kvPipeline<T>(commands: string[][]) {
       }
     } catch (error) {
       lastError = error;
-      if ((error instanceof DurableStoreRequestError && !error.retryable) || attempt === 3) throw error;
+      if ((error instanceof DurableStoreRequestError && !error.retryable) || attempt === 5) throw error;
     }
-    await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(2_000, 160 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 80)));
   }
 
   throw lastError instanceof Error ? lastError : new Error("Durable store request failed");
 }
 
+async function readKvValue(key: string) {
+  const cached = readCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const pending = pendingReads.get(key);
+  if (pending) return pending;
+  const request = kvPipeline<string | null>([["GET", key]])
+    .then(([value]) => {
+      const normalized = typeof value === "string" ? value : null;
+      readCache.set(key, { value: normalized, expiresAt: Date.now() + READ_CACHE_TTL_MS });
+      return normalized;
+    })
+    .finally(() => pendingReads.delete(key));
+  pendingReads.set(key, request);
+  return request;
+}
+
+function clearReadCache(fileName: string) {
+  readCache.delete(storeKey(fileName));
+}
+
 export async function appendStoreLine(fileName: string, value: unknown) {
   if (durableStoreConfigured()) {
     await kvPipeline([["RPUSH", storeKey(fileName), JSON.stringify(value)]]);
+    clearReadCache(fileName);
     return;
   }
   await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
@@ -92,6 +116,7 @@ export async function appendStoreLineLimited(fileName: string, value: unknown, l
       ["RPUSH", key, JSON.stringify(value)],
       ["LTRIM", key, String(-safeLimit), "-1"],
     ]);
+    clearReadCache(fileName);
     return;
   }
   const existing = await readStoreLines<unknown>(fileName);
@@ -115,6 +140,7 @@ export async function writeStoreLines(fileName: string, values: unknown[]) {
   if (durableStoreConfigured()) {
     const key = storeKey(fileName);
     await kvPipeline(values.length ? [["DEL", key], ["RPUSH", key, ...values.map((value) => JSON.stringify(value))]] : [["DEL", key]]);
+    clearReadCache(fileName);
     return;
   }
   await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
@@ -123,8 +149,7 @@ export async function writeStoreLines(fileName: string, values: unknown[]) {
 
 export async function readStoreObject<T>(fileName: string) {
   if (durableStoreConfigured()) {
-    const [value] = await kvPipeline<string | null>([["GET", storeKey(fileName)]]);
-    return safeJson<T>(value);
+    return safeJson<T>(await readKvValue(storeKey(fileName)));
   }
   try {
     return JSON.parse(await fs.readFile(localFile(fileName), "utf8")) as T;
@@ -136,6 +161,7 @@ export async function readStoreObject<T>(fileName: string) {
 export async function writeStoreObject(fileName: string, value: unknown) {
   if (durableStoreConfigured()) {
     await kvPipeline([["SET", storeKey(fileName), JSON.stringify(value)]]);
+    clearReadCache(fileName);
     return;
   }
   await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });

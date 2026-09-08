@@ -3,6 +3,8 @@ import { zhPublishStatus } from "@/lib/adminZh";
 import { listAdminCategories, listAdminPosts, listAdminProducts } from "@/lib/backendStore";
 import { AdminListControls, AdminPagination } from "@/components/AdminListControls";
 import { paginate, parseAdminListQuery } from "@/lib/adminList";
+import AdminTimeFilter from "@/components/AdminTimeFilter";
+import { isInsideAdminTimeRange, parseAdminTimeFilter } from "@/lib/adminTimeFilter";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,9 @@ function seoState(title: string, description: string) {
 }
 
 export default async function AdminSeoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const query = parseAdminListQuery(await searchParams);
+  const params = await searchParams;
+  const query = parseAdminListQuery(params, 20);
+  const timeFilter = parseAdminTimeFilter(params, "all");
   const [products, categories, posts] = await Promise.all([listAdminProducts(), listAdminCategories(), listAdminPosts()]);
   const rows = [
     ...products.map((item) => ({
@@ -49,7 +53,7 @@ export default async function AdminSeoPage({ searchParams }: { searchParams: Pro
   ];
   const optimized = rows.filter((row) => seoState(row.title, row.description).className === "published").length;
   const needsWork = rows.length - optimized;
-  const filteredRows = rows.filter((row) => !query.search || `${row.name} ${row.slug} ${row.type} ${row.title} ${row.description}`.toLowerCase().includes(query.search.toLowerCase()));
+  const filteredRows = rows.filter((row) => isInsideAdminTimeRange(row.updatedAt, timeFilter) && (!query.search || `${row.name} ${row.slug} ${row.type} ${row.title} ${row.description}`.toLowerCase().includes(query.search.toLowerCase()))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const page = paginate(filteredRows, query);
 
   return (
@@ -58,6 +62,7 @@ export default async function AdminSeoPage({ searchParams }: { searchParams: Pro
         <p className="eyebrow">Search Data</p>
         <h1>SEO 数据</h1>
         <p>集中检查产品、分类、博客和新闻的标题、描述、发布状态和 SEO 完整度。</p>
+        <AdminTimeFilter action="/admin/seo" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="SEO 内容更新时间" summary={timeFilter.summary} />
       </div>
       <div className="admin-metrics">
         <article><span>SEO 页面</span><strong>{rows.length}</strong><small>产品 + 分类 + 内容</small></article>

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminVisitorsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const timeFilter = parseAdminTimeFilter(params);
-  const query = parseAdminListQuery(params);
+  const query = parseAdminListQuery(params, 25);
   const data = await getAdminDashboardData({ from: timeFilter.from, to: timeFilter.to });
   const profiles = data.traffic.profiles.filter((profile) => {
     const needle = query.search.toLowerCase();
@@ -36,23 +36,24 @@ export default async function AdminVisitorsPage({ searchParams }: { searchParams
       </div>
       <section className="admin-panel">
         <div><p className="eyebrow">真实访客</p><h2>访客画像与访问路径</h2></div>
-        <AdminListControls action="/admin/visitors" query={query} countries={countries} channels={["Direct", "Google", "Bing", "Other Search", "Social", "Referral", "Email"]} classifications={["新访客", "回访客", "高意向", "已留资"]} />
+        <AdminListControls action="/admin/visitors" query={query} countries={countries} channels={["Direct", "Google", "Bing", "Other Search", "Social", "Referral", "Email"]} classifications={["新访客", "回访客", "高意向", "已留资"]} pageSizes={[10, 25, 50, 100]} />
         <div className="admin-table-wrap">
           <table>
-            <thead><tr><th>最近访问</th><th>访客</th><th>客户分类</th><th>访问次数</th><th>最后页面</th><th>地区 / IP</th><th>渠道</th><th>产品兴趣</th></tr></thead>
+            <thead><tr><th>最近访问</th><th>访客 / 客户</th><th>客户分类</th><th>访问次数</th><th>最后页面</th><th>地区 / IP</th><th>渠道</th><th>产品兴趣</th><th>详情</th></tr></thead>
             <tbody>
               {page.items.length ? page.items.map((visitor) => (
                 <tr key={visitor.visitorId}>
                   <td>{visitor.lastSeen.slice(0, 19).replace("T", " ")}</td>
-                  <td><strong>{visitor.visitorId.slice(0, 18)}</strong><br /><small>{visitor.device}</small></td>
+                  <td><strong>{visitor.customerName || visitor.visitorId.slice(0, 18)}</strong><br /><small>{visitor.email || visitor.visitorId.slice(0, 18)} · {visitor.device}</small></td>
                   <td><span className="admin-status published">{visitor.classification}</span></td>
                   <td>{visitor.visitCount} 次会话<br /><small>{visitor.pageViews} PV</small></td>
                   <td>{visitor.lastPage}</td>
                   <td>{visitor.country}{visitor.city ? ` / ${visitor.city}` : ""}<br /><small>{visitor.maskedIp || "IP 未提供"}</small></td>
                   <td>{visitor.channel}</td>
                   <td>{visitor.interestedProducts.join(", ") || "-"}</td>
+                  <td><Link className="admin-row-link" href={`/admin/visitors/${encodeURIComponent(visitor.visitorId)}`}>访问详情</Link></td>
                 </tr>
-              )) : <tr><td colSpan={8}>暂无符合条件的真实访客记录。</td></tr>}
+              )) : <tr><td colSpan={9}>暂无符合条件的真实访客记录。</td></tr>}
             </tbody>
           </table>
         </div>
@@ -61,3 +62,4 @@ export default async function AdminVisitorsPage({ searchParams }: { searchParams
     </AdminShell>
   );
 }
+import Link from "next/link";

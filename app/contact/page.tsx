@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { absoluteUrl } from "@/lib/content";
 import { products, productSlugs } from "@/lib/site";
 import SiteNav from "@/components/SiteNav";
+import CustomerJourneyFields from "@/components/CustomerJourneyFields";
 
 export const metadata: Metadata = {
   title: "Contact COWIN | Product Inquiry",
@@ -19,6 +20,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
       <section className="contact-panel">
         <form className="contact-form" action="/api/contact/inquiry" method="post">
           <input type="hidden" name="page" value="/contact" />
+          <CustomerJourneyFields />
           <label><span>Name</span><input name="name" autoComplete="name" required /></label>
           <label><span>Email</span><input name="email" type="email" autoComplete="email" required /></label>
           <label><span>Phone</span><input name="phone" autoComplete="tel" /></label>

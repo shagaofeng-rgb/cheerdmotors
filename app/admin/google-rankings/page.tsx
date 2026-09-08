@@ -1,5 +1,9 @@
 import AdminShell from "@/components/AdminShell";
 import { googleSearchDateRange, googleSearchConsoleStatus, readGoogleSearchSnapshot, type GoogleSearchRow } from "@/lib/googleSearchConsole";
+import AdminTimeFilter from "@/components/AdminTimeFilter";
+import { parseAdminTimeFilter } from "@/lib/adminTimeFilter";
+import { AdminListControls, AdminPagination } from "@/components/AdminListControls";
+import { paginate, parseAdminListQuery } from "@/lib/adminList";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +28,17 @@ function hostPath(url: string) {
   }
 }
 
-function BarList({ rows, labels }: { rows: GoogleSearchRow[]; labels: [string, string] }) {
+function BarList({ rows, labels, action, query }: { rows: GoogleSearchRow[]; labels: [string, string]; action: string; query: ReturnType<typeof parseAdminListQuery> }) {
+  const filteredRows = rows.filter((row) => !query.search || row.keys.join(" ").toLowerCase().includes(query.search.toLowerCase()));
+  const page = paginate(filteredRows, query);
   return (
-    <div className="admin-table-wrap">
-      <table>
-        <thead><tr><th>{labels[0]}</th><th>{labels[1]}</th><th>点击</th><th>展现</th><th>CTR</th><th>平均排名</th></tr></thead>
-        <tbody>
-          {rows.length ? rows.slice(0, 30).map((row) => (
+    <>
+      <AdminListControls action={action} query={query} pageSizes={[10, 20, 50, 100]} />
+      <div className="admin-table-wrap">
+        <table>
+          <thead><tr><th>{labels[0]}</th><th>{labels[1]}</th><th>点击</th><th>展现</th><th>CTR</th><th>平均排名</th></tr></thead>
+          <tbody>
+          {page.items.length ? page.items.map((row) => (
             <tr key={row.keys.join("|")}>
               <td><strong>{row.keys[0] || "-"}</strong></td>
               <td>{row.keys[1] ? hostPath(row.keys[1]) : "-"}</td>
@@ -39,15 +47,19 @@ function BarList({ rows, labels }: { rows: GoogleSearchRow[]; labels: [string, s
               <td>{percent(row.ctr)}</td>
               <td>{position(row.position)}</td>
             </tr>
-          )) : <tr><td colSpan={6}>暂无 Google Search Console 数据，配置凭据后点击同步。</td></tr>}
-        </tbody>
-      </table>
-    </div>
+          )) : <tr><td colSpan={6}>暂无符合条件的 Google Search Console 数据。</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <AdminPagination action={action} query={query} {...page} />
+    </>
   );
 }
 
 export default async function AdminGoogleRankingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
+  const query = parseAdminListQuery(params, 20);
+  const timeFilter = parseAdminTimeFilter(params, "last_30_days");
   const snapshot = await readGoogleSearchSnapshot();
   const status = googleSearchConsoleStatus();
   const defaults = googleSearchDateRange();
@@ -60,12 +72,13 @@ export default async function AdminGoogleRankingsPage({ searchParams }: { search
         <p className="eyebrow">Google Search Console</p>
         <h1>谷歌排名数据</h1>
         <p>从 Google Search Console 同步真实自然搜索关键词、页面、点击、展现、CTR 和平均排名。</p>
+        <AdminTimeFilter action="/admin/google-rankings" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="排名查询时间" summary={timeFilter.summary} />
       </div>
       <section className="admin-panel">
         <div><p className="eyebrow">同步端口</p><h2>Search Console 数据同步</h2></div>
         <form className="admin-form-grid" action="/api/admin/google-search" method="post">
-          <input name="startDate" type="date" defaultValue={snapshot.startDate || defaults.startDate} />
-          <input name="endDate" type="date" defaultValue={snapshot.endDate || defaults.endDate} />
+          <input name="startDate" type="date" defaultValue={timeFilter.start || snapshot.startDate || defaults.startDate} />
+          <input name="endDate" type="date" defaultValue={timeFilter.end || snapshot.endDate || defaults.endDate} />
           <button type="submit">同步谷歌排名数据</button>
         </form>
         <dl className="admin-config-list">
@@ -85,15 +98,15 @@ export default async function AdminGoogleRankingsPage({ searchParams }: { search
       </div>
       <section className="admin-panel">
         <div><p className="eyebrow">关键词 + 页面</p><h2>排名明细</h2></div>
-        <BarList rows={snapshot.queryPages} labels={["关键词", "排名页面"]} />
+        <BarList rows={snapshot.queryPages} labels={["关键词", "排名页面"]} action="/admin/google-rankings" query={query} />
       </section>
       <section className="admin-panel">
         <div><p className="eyebrow">关键词</p><h2>搜索词表现</h2></div>
-        <BarList rows={snapshot.queries} labels={["关键词", "页面"]} />
+        <BarList rows={snapshot.queries} labels={["关键词", "页面"]} action="/admin/google-rankings" query={query} />
       </section>
       <section className="admin-panel">
         <div><p className="eyebrow">页面</p><h2>页面自然搜索表现</h2></div>
-        <BarList rows={snapshot.pages} labels={["页面", ""]} />
+        <BarList rows={snapshot.pages} labels={["页面", ""]} action="/admin/google-rankings" query={query} />
       </section>
       <section className="admin-panel">
         <div><p className="eyebrow">维度拆分</p><h2>国家、设备与日期</h2></div>

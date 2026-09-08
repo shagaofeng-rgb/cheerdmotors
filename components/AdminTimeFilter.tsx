@@ -1,25 +1,34 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 const quickRanges = [
   { value: "day", label: "今天" },
   { value: "week", label: "本周" },
   { value: "month", label: "本月" },
-  { value: "year", label: "今年" },
+  { value: "last_30_days", label: "近 30 天" },
 ];
 
 export default function AdminTimeFilter({ action, range, start, end, label, summary }: { action: string; range: string; start: string; end: string; label: string; summary: string }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const searchParams = useSearchParams();
   const [selectedRange, setSelectedRange] = useState(range);
   const [isSubmitting, setIsSubmitting] = useState(false);
   function applyQuickRange(value: string) {
     setSelectedRange(value);
     setIsSubmitting(true);
-    window.location.assign(`${action}?range=${encodeURIComponent(value)}`);
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("range", value);
+    next.delete("start");
+    next.delete("end");
+    next.delete("page");
+    window.location.assign(`${action}?${next.toString()}`);
   }
+  const preserved = [...searchParams.entries()].filter(([key]) => !["range", "start", "end", "page"].includes(key));
   return (
     <form ref={formRef} className="admin-time-filter" action={action} method="get" aria-label={`${label}时间筛选`}>
+      {preserved.map(([key, value]) => <input key={`${key}-${value}`} type="hidden" name={key} value={value} />)}
       <div>
         <span>{label}</span>
         <small>{summary}</small>
@@ -42,8 +51,14 @@ export default function AdminTimeFilter({ action, range, start, end, label, summ
           }}
         >
           <option value="day">今天</option>
+          <option value="all">全部历史</option>
+          <option value="yesterday">昨天</option>
           <option value="week">本周</option>
+          <option value="last_week">上周</option>
           <option value="month">本月</option>
+          <option value="last_month">上月</option>
+          <option value="last_7_days">最近 7 天</option>
+          <option value="last_30_days">最近 30 天</option>
           <option value="year">今年</option>
           <option value="custom">自定义</option>
         </select>
