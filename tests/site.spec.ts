@@ -104,13 +104,20 @@ test("protected APIs reject unauthenticated requests and test analytics is not s
 });
 
 test("external Blog webhook is routed but remains protected", async ({ request }) => {
-  for (const route of ["/", "/api/webhook/send_article"]) {
+  const routes = [
+    { route: "/", label: "canonical root" },
+    { route: "/", label: "www root", headers: { host: "www.cheerdmotors.com" } },
+    { route: "/api/webhook/send_article", label: "direct endpoint" },
+  ];
+
+  for (const { route, label, headers } of routes) {
     const response = await request.post(route, {
+      headers,
       form: { sign: "invalid-playwright-diagnostic", class_id: "blog" },
     });
-    expect(response.status(), route).toBe(200);
-    expect(response.headers()["content-type"], route).toContain("application/json");
-    expect(await response.json(), route).toMatchObject({ code: 0, msg: "API KEY错误" });
+    expect(response.status(), label).toBe(200);
+    expect(response.headers()["content-type"], label).toContain("application/json");
+    expect(await response.json(), label).toMatchObject({ code: 0, msg: "API KEY错误" });
   }
   expect((await request.get("/api/cron/blog")).status()).toBe(404);
 });

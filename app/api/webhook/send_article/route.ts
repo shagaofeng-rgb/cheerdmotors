@@ -11,6 +11,7 @@ const MAX_CONTENT_LENGTH = 30_000;
 
 type ArticlePayload = {
   sign: string;
+  signField: string;
   classId: string;
   title: string;
   content: string;
@@ -45,6 +46,10 @@ function firstValue(record: Record<string, unknown>, keys: string[], limit: numb
   return "";
 }
 
+function firstPresentKey(record: Record<string, unknown>, keys: string[]) {
+  return keys.find((key) => value(record, key, 256)) || "";
+}
+
 async function parsePayload(request: Request): Promise<ArticlePayload> {
   const contentType = request.headers.get("content-type") || "";
   let raw: Record<string, unknown>;
@@ -57,8 +62,12 @@ async function parsePayload(request: Request): Promise<ArticlePayload> {
     raw = Object.fromEntries(formData.entries());
   }
 
+  const signKeys = ["sign", "api_key", "apiKey", "API_KEY"];
+  const signField = firstPresentKey(raw, signKeys);
+
   return {
-    sign: firstValue(raw, ["sign", "api_key", "apiKey", "API_KEY"], 256),
+    sign: firstValue(raw, signKeys, 256),
+    signField,
     classId: value(raw, "class_id", 80).toLowerCase(),
     title: value(raw, "title", 220),
     content: value(raw, "content", MAX_CONTENT_LENGTH),
@@ -77,8 +86,12 @@ function recordResult(request: Request, result: string, payload?: ArticlePayload
     route: "/api/webhook/send_article",
     requestId: requestId(request),
     result,
+    requestHost: new URL(request.url).host,
+    contentType: (request.headers.get("content-type") || "").split(";", 1)[0],
     classId: payload?.classId || "",
     titleLength: payload?.title.length || 0,
+    signField: payload?.signField || "",
+    signLength: payload?.sign.length || 0,
   }));
 }
 
