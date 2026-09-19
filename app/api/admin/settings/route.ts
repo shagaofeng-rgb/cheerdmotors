@@ -1,5 +1,6 @@
 import { requireAdminApiSession } from "@/lib/adminAuth";
 import { readAdminStore, writeAdminStore } from "@/lib/backendStore";
+import { CUSTOMER_NOTIFICATION_EMAIL } from "@/lib/notifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,6 @@ export async function POST(request: Request) {
   const { response } = await requireAdminApiSession();
   if (response) return response;
   const formData = await request.formData();
-  await writeAdminStore((store) => ({ ...store, settings: { ...store.settings, companyName: text(formData, "companyName", 160), contactEmail: text(formData, "contactEmail", 160), adminNotificationEmail: text(formData, "adminNotificationEmail", 160), whatsapp: text(formData, "whatsapp", 80), address: text(formData, "address", 600), paymentCurrency: text(formData, "paymentCurrency", 12) || "USD", updatedAt: new Date().toISOString() } }));
+  await writeAdminStore((store) => ({ ...store, settings: { ...store.settings, companyName: text(formData, "companyName", 160), contactEmail: CUSTOMER_NOTIFICATION_EMAIL, adminNotificationEmail: CUSTOMER_NOTIFICATION_EMAIL, whatsapp: text(formData, "whatsapp", 80), address: text(formData, "address", 600), paymentCurrency: text(formData, "paymentCurrency", 12) || "USD", updatedAt: new Date().toISOString() } }));
   return Response.redirect(new URL("/admin/settings", request.url), 303);
 }

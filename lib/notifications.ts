@@ -2,8 +2,11 @@ import { appendStoreLine, readStoreLines } from "@/lib/durableStore";
 
 const NOTIFICATION_LOG_FILE = "notification-log.jsonl";
 const NEWSLETTER_FILE = "newsletter-subscribers.jsonl";
+export const CUSTOMER_NOTIFICATION_EMAIL = "info@cheerdmotos.com";
 
-export type InquiryNotificationPayload = {
+type CustomerSubmissionKind = "inquiry" | "order" | "newsletter";
+
+export type CustomerNotificationPayload = {
   name: string;
   email: string;
   phone: string;
@@ -13,18 +16,25 @@ export type InquiryNotificationPayload = {
   message: string;
   page: string;
   createdAt: string;
+  address?: string;
+  orderId?: string;
 };
+
+export type InquiryNotificationPayload = CustomerNotificationPayload;
 
 function value(key: string) {
   return (process.env[key] || "").trim();
 }
 
 export function notificationStatus() {
+  const from = value("RESEND_FROM") || value("SMTP_FROM");
   return {
     resendConfigured: Boolean(value("RESEND_API_KEY")),
+    senderConfigured: Boolean(from),
+    deliveryConfigured: Boolean(value("RESEND_API_KEY") && from),
     smtpConfigured: Boolean(value("SMTP_HOST") && value("SMTP_USER") && value("SMTP_PASSWORD")),
-    to: value("ADMIN_NOTIFICATION_EMAIL") || value("INQUIRY_RECEIVER_EMAIL") || "admin@cheerdmotors.com",
-    from: value("RESEND_FROM") || value("SMTP_FROM") || "COWIN <no-reply@cheerdmotors.com>",
+    to: CUSTOMER_NOTIFICATION_EMAIL,
+    from,
   };
 }
 
@@ -32,7 +42,23 @@ function escapeHtml(input: string) {
   return input.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] || char);
 }
 
-async function sendResendEmail(payload: InquiryNotificationPayload) {
+function submissionLabel(kind: CustomerSubmissionKind) {
+  if (kind === "order") return "order request";
+  if (kind === "newsletter") return "newsletter subscription";
+  return "inquiry";
+}
+
+function submissionHtml(kind: CustomerSubmissionKind, payload: CustomerNotificationPayload) {
+  const address = payload.address ? `<p><strong>Shipping address:</strong><br>${escapeHtml(payload.address).replace(/\n/g, "<br>")}</p>` : "";
+  const orderId = payload.orderId ? `<p><strong>Order ID:</strong> ${escapeHtml(payload.orderId)}</p>` : "";
+  return `<h2>New COWIN ${submissionLabel(kind)}</h2>${orderId}<p><strong>Name:</strong> ${escapeHtml(payload.name)}</p><p><strong>Email:</strong> ${escapeHtml(payload.email)}</p><p><strong>Phone:</strong> ${escapeHtml(payload.phone)}</p><p><strong>Company:</strong> ${escapeHtml(payload.company)}</p><p><strong>Country:</strong> ${escapeHtml(payload.country)}</p><p><strong>Product:</strong> ${escapeHtml(payload.product)}</p><p><strong>Page:</strong> ${escapeHtml(payload.page)}</p>${address}<p><strong>Message:</strong><br>${escapeHtml(payload.message).replace(/\n/g, "<br>")}</p>`;
+}
+
+function submissionText(kind: CustomerSubmissionKind, payload: CustomerNotificationPayload) {
+  return `New COWIN ${submissionLabel(kind)}\n${payload.orderId ? `Order ID: ${payload.orderId}\n` : ""}Name: ${payload.name}\nEmail: ${payload.email}\nPhone: ${payload.phone}\nCompany: ${payload.company}\nCountry: ${payload.country}\nProduct: ${payload.product}\nPage: ${payload.page}${payload.address ? `\nShipping address:\n${payload.address}` : ""}\nMessage:\n${payload.message}`;
+}
+
+async function sendResendEmail(kind: CustomerSubmissionKind, payload: CustomerNotificationPayload) {
   const status = notificationStatus();
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -40,9 +66,9 @@ async function sendResendEmail(payload: InquiryNotificationPayload) {
     body: JSON.stringify({
       from: status.from,
       to: [status.to],
-      subject: `New COWIN inquiry: ${payload.product || payload.name || payload.email}`,
-      html: `<h2>New COWIN inquiry</h2><p><strong>Name:</strong> ${escapeHtml(payload.name)}</p><p><strong>Email:</strong> ${escapeHtml(payload.email)}</p><p><strong>Phone:</strong> ${escapeHtml(payload.phone)}</p><p><strong>Company:</strong> ${escapeHtml(payload.company)}</p><p><strong>Country:</strong> ${escapeHtml(payload.country)}</p><p><strong>Product:</strong> ${escapeHtml(payload.product)}</p><p><strong>Page:</strong> ${escapeHtml(payload.page)}</p><p><strong>Message:</strong><br>${escapeHtml(payload.message).replace(/\n/g, "<br>")}</p>`,
-      text: `New COWIN inquiry\nName: ${payload.name}\nEmail: ${payload.email}\nPhone: ${payload.phone}\nCompany: ${payload.company}\nCountry: ${payload.country}\nProduct: ${payload.product}\nPage: ${payload.page}\nMessage:\n${payload.message}`,
+      subject: `New COWIN ${submissionLabel(kind)}: ${payload.product || payload.name || payload.email}`,
+      html: submissionHtml(kind, payload),
+      text: submissionText(kind, payload),
       reply_to: payload.email || undefined,
     }),
     cache: "no-store",
@@ -52,21 +78,30 @@ async function sendResendEmail(payload: InquiryNotificationPayload) {
   return result;
 }
 
-export async function notifyInquiry(payload: InquiryNotificationPayload) {
+export async function notifyCustomerSubmission(kind: CustomerSubmissionKind, payload: CustomerNotificationPayload) {
   const status = notificationStatus();
   const startedAt = new Date().toISOString();
-  if (!status.resendConfigured) {
-    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: "inquiry", status: "skipped", provider: "resend", reason: "RESEND_API_KEY missing", startedAt, to: status.to });
-    return { ok: false, skipped: true, reason: "RESEND_API_KEY missing" };
+  if (!status.deliveryConfigured) {
+    const reason = !status.resendConfigured ? "RESEND_API_KEY missing" : "RESEND_FROM missing";
+    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: kind, status: "skipped", provider: "resend", reason, startedAt, to: status.to });
+    return { ok: false, skipped: true, reason };
   }
   try {
-    const result = await sendResendEmail(payload);
-    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: "inquiry", status: "sent", provider: "resend", startedAt, completedAt: new Date().toISOString(), to: status.to });
+    const result = await sendResendEmail(kind, payload);
+    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: kind, status: "sent", provider: "resend", startedAt, completedAt: new Date().toISOString(), to: status.to });
     return { ok: true, skipped: false, result };
   } catch (error) {
-    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: "inquiry", status: "failed", provider: "resend", startedAt, completedAt: new Date().toISOString(), to: status.to, error: error instanceof Error ? error.message : "Unknown error" });
+    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: kind, status: "failed", provider: "resend", startedAt, completedAt: new Date().toISOString(), to: status.to, error: error instanceof Error ? error.message : "Unknown error" });
     return { ok: false, skipped: false, reason: error instanceof Error ? error.message : "Unknown error" };
   }
+}
+
+export function notifyInquiry(payload: InquiryNotificationPayload) {
+  return notifyCustomerSubmission("inquiry", payload);
+}
+
+export function notifyOrder(payload: CustomerNotificationPayload) {
+  return notifyCustomerSubmission("order", payload);
 }
 
 export async function saveNewsletterSubscriber(email: string, source = "footer") {
@@ -75,5 +110,6 @@ export async function saveNewsletterSubscriber(email: string, source = "footer")
   const existing = await readStoreLines<{ email?: string }>(NEWSLETTER_FILE);
   if (existing.some((subscriber) => subscriber.email?.trim().toLowerCase() === cleanEmail)) return { ok: true, alreadySubscribed: true };
   await appendStoreLine(NEWSLETTER_FILE, { id: `newsletter-${Date.now()}`, email: cleanEmail, source, createdAt: new Date().toISOString(), consent: true });
-  return { ok: true };
+  const notification = await notifyCustomerSubmission("newsletter", { name: "Newsletter subscriber", email: cleanEmail, phone: "", company: "", country: "", product: "Product updates", message: `Subscription source: ${source}`, page: source, createdAt: new Date().toISOString() });
+  return { ok: true, notification: notification.ok ? "sent" : "saved" };
 }

@@ -5,6 +5,7 @@ import { readAnalyticsEvents, readStoreOrders, type AnalyticsEvent, type StoreOr
 import { buildVisitorProfiles, channelForEvent, enrichEvent, groupCounts, isRealEvent, trafficTrend } from "@/lib/trafficAnalytics";
 import { decodeHtmlEntities } from "@/lib/text";
 import { rebrandLegacyText } from "@/lib/brand";
+import { CUSTOMER_NOTIFICATION_EMAIL } from "@/lib/notifications";
 
 const STORE_FILE = "admin-store.json";
 
@@ -201,6 +202,8 @@ function normalizeAdminStoreBranding(store: AdminStore): AdminStore {
     settings: {
       ...store.settings,
       companyName: brand(store.settings.companyName) || "COWIN",
+      adminNotificationEmail: CUSTOMER_NOTIFICATION_EMAIL,
+      contactEmail: CUSTOMER_NOTIFICATION_EMAIL,
     },
   };
 }
@@ -511,8 +514,8 @@ function createSeedStore(): AdminStore {
     posts,
     settings: {
       companyName: "COWIN",
-      adminNotificationEmail: process.env.ADMIN_NOTIFICATION_EMAIL || "admin@cheerdmotors.com",
-      contactEmail: "support@cheerdmotors.com",
+      adminNotificationEmail: CUSTOMER_NOTIFICATION_EMAIL,
+      contactEmail: CUSTOMER_NOTIFICATION_EMAIL,
       whatsapp: "",
       address: "",
       paymentCurrency: "USD",

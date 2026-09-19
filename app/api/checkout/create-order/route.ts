@@ -1,4 +1,5 @@
 import { createStoreOrder, appendAnalyticsEvent } from "@/lib/commerceStore";
+import { notifyOrder } from "@/lib/notifications";
 import { productSlugs, type CheckoutProductSlug } from "@/lib/site";
 
 export const runtime = "nodejs";
@@ -36,7 +37,8 @@ export async function POST(request: Request) {
   } catch {
     // The order is durable already; analytics must not turn a successful order into a retry and duplicate it.
   }
+  const notification = await notifyOrder({ name: order.customer.name, email: order.customer.email, phone: order.customer.phone, company: order.customer.company, country: order.customer.country, product: order.productName, message: order.customer.message, page: "/checkout", address: order.customer.address, orderId: order.id, createdAt: new Date().toISOString() });
   const configuredPaymentUrl = String(process.env.OCEANPAYMENT_CHECKOUT_URL || "").trim();
   const paymentUrl = payload.paymentMethod === "card" && configuredPaymentUrl ? `${configuredPaymentUrl}${configuredPaymentUrl.includes("?") ? "&" : "?"}orderId=${encodeURIComponent(order.id)}` : "";
-  return Response.json({ ok: true, order, paymentUrl, checkoutUrl: `/checkout?orderId=${encodeURIComponent(order.id)}` });
+  return Response.json({ ok: true, order, notification: notification.ok ? "sent" : "saved", paymentUrl, checkoutUrl: `/checkout?orderId=${encodeURIComponent(order.id)}` });
 }
