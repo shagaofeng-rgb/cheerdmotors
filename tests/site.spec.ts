@@ -86,10 +86,11 @@ test("SEO, accessibility and error handling are present", async ({ page, request
 });
 
 test("protected APIs reject unauthenticated requests and test analytics is not stored", async ({ request }) => {
-  for (const route of ["/api/admin/posts", "/api/admin/analytics", "/api/admin/realtime", "/api/cron/news", "/api/cron/google-search"]) {
+  for (const route of ["/api/admin/posts", "/api/admin/analytics", "/api/admin/realtime", "/api/cron/google-search"]) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(401);
   }
+  expect((await request.get("/api/cron/news")).status()).toBe(404);
   expect((await request.get("/api/cron/blog")).status()).toBe(404);
   const analytics = await request.post("/api/analytics/track", {
     data: { type: "analytics_test", visitorId: "playwright-audit", sessionId: "playwright-audit", page: "/", environment: "localhost", payload: { testTraffic: true } },

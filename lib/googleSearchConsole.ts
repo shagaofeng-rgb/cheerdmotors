@@ -5,8 +5,8 @@ const GSC_STORE_FILE = "google-search-console.json";
 const GSC_SYNC_LOG_FILE = "google-search-sync-log.jsonl";
 const GSC_SITEMAP_STORE_FILE = "google-search-sitemap-submission.json";
 // Vercel can start a scheduled job a few minutes after its CRON expression.
-// This 70-hour guard preserves a three-day cadence without skipping a run.
-const GOOGLE_SYNC_MINIMUM_INTERVAL_MS = 70 * 60 * 60 * 1000;
+// Keep a near-weekly guard so the Monday schedule is not double-submitted.
+const GOOGLE_SYNC_MINIMUM_INTERVAL_MS = (6 * 24 + 23) * 60 * 60 * 1000;
 const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SITEMAP_VERSION = "2026-09-07";
@@ -245,7 +245,7 @@ export async function runScheduledGoogleSearchSync() {
   const logs = await readStoreLines<GoogleSearchSyncLog>(GSC_SYNC_LOG_FILE);
   const previous = logs.filter((entry) => entry.ok && entry.action === "synced").sort((a, b) => b.at.localeCompare(a.at))[0];
   if (previous && Date.parse(at) - Date.parse(previous.at) < GOOGLE_SYNC_MINIMUM_INTERVAL_MS) {
-    const result = { ok: true, action: "skipped" as const, at, reason: "Last successful Google Search Console sync is less than 72 hours old." };
+    const result = { ok: true, action: "skipped" as const, at, reason: "Last successful Google Search Console sync is less than one week old." };
     await appendStoreLine(GSC_SYNC_LOG_FILE, result);
     return result;
   }
