@@ -41,6 +41,22 @@ export function isDuplicateBlogPost(post: ContentPost, posts: ContentPost[]) {
   return post.type === "blog" && !indexablePosts(posts).some((candidate) => candidate.id === post.id);
 }
 
+export function uniquePostSeoTitle(post: ContentPost, posts: ContentPost[]) {
+  const title = post.seoTitle || post.title;
+  const collision = posts.some((candidate) => candidate.id !== post.id && candidate.title !== post.title && (candidate.seoTitle || candidate.title) === title);
+  return collision ? `${post.title} | COWIN` : title;
+}
+
+export function adjacentReading(post: ContentPost, posts: ContentPost[]) {
+  const ordered = [...posts].sort((a, b) => a.publishDate.localeCompare(b.publishDate) || a.id.localeCompare(b.id));
+  const position = ordered.findIndex((candidate) => candidate.id === post.id);
+  if (position < 0) return [];
+  // Neighbours create a crawlable path through the archive, including older posts.
+  return [ordered[position - 1], ordered[position + 1], ordered[position - 2], ordered[position + 2]]
+    .filter((candidate): candidate is ContentPost => Boolean(candidate))
+    .slice(0, 3);
+}
+
 export function contentFallbackImage(post: Pick<ContentPost, "type" | "relatedProductSlugs">) {
   const relatedSlug = post.relatedProductSlugs?.find((slug) => slug in products) as ProductSlug | undefined;
   return products[relatedSlug || (post.type === "news" ? "xceed" : "xcite")].image;

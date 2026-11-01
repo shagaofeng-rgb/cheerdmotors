@@ -5,6 +5,8 @@ import { absoluteUrl, contentFallbackImage, postPath } from "@/lib/content";
 import SiteNav from "@/components/SiteNav";
 import ContentImage from "@/components/ContentImage";
 import PublicPagination from "@/components/PublicPagination";
+import { notFound } from "next/navigation";
+import { publicPageNumber } from "@/lib/publicPagination";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +14,7 @@ const PAGE_SIZE = 9;
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const params = await searchParams;
-  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page || 1);
-  const page = Number.isFinite(requestedPage) && requestedPage > 1 ? Math.floor(requestedPage) : 1;
+  const page = publicPageNumber(params.page);
   return {
     title: page > 1 ? `COWIN Blog - Page ${page} | Buying Guides` : "COWIN Blog | Buying Guides and Product Knowledge",
     description: "COWIN buying guides, product knowledge, ownership advice and electric mobility comparison content.",
@@ -23,10 +24,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
-  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page || 1);
+  const page = publicPageNumber(params.page);
   const allPosts = await listPublishedPosts("blog");
   const totalPages = Math.max(1, Math.ceil(allPosts.length / PAGE_SIZE));
-  const page = Math.max(1, Math.min(Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1, totalPages));
+  if (page > totalPages) notFound();
   const posts = allPosts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <main className="content-site editorial-c blog-c">

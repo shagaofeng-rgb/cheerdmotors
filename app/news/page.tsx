@@ -5,6 +5,8 @@ import { absoluteUrl, contentFallbackImage, postPath } from "@/lib/content";
 import SiteNav from "@/components/SiteNav";
 import ContentImage from "@/components/ContentImage";
 import PublicPagination from "@/components/PublicPagination";
+import { notFound } from "next/navigation";
+import { publicPageNumber } from "@/lib/publicPagination";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +15,7 @@ const PAGE_SIZE = 9;
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const params = await searchParams;
   const category = Array.isArray(params.category) ? params.category[0] : params.category;
-  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page || 1);
-  const page = Number.isFinite(requestedPage) && requestedPage > 1 ? Math.floor(requestedPage) : 1;
+  const page = publicPageNumber(params.page);
   const canonical = page > 1 && !category ? absoluteUrl(`/news?page=${page}`) : absoluteUrl("/news");
   return {
     title: page > 1 ? `COWIN News - Page ${page} | Electric Mobility Updates` : "COWIN News | Electric Mobility Industry Updates",
@@ -27,11 +28,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function NewsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const category = Array.isArray(params.category) ? params.category[0] : params.category;
-  const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page || 1);
+  const page = publicPageNumber(params.page);
   const allPosts = await listPublishedPosts("news");
   const filteredPosts = allPosts.filter((post) => !category || post.category === category || post.tags.includes(category));
   const totalPages = Math.max(1, Math.ceil(filteredPosts.length / PAGE_SIZE));
-  const page = Math.max(1, Math.min(Number.isFinite(requestedPage) ? Math.floor(requestedPage) : 1, totalPages));
+  if (page > totalPages) notFound();
   const posts = filteredPosts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const categories = [...new Set(allPosts.map((post) => post.category).filter(Boolean))];
   return (

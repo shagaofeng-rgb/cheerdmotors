@@ -1,4 +1,17 @@
 import { expect, test } from "@playwright/test";
+import { adjacentReading, uniquePostSeoTitle } from "../lib/content";
+import type { ContentPost } from "../lib/backendStore";
+
+test("archive reading links cover older posts and colliding SEO titles stay distinct", () => {
+  const posts = Array.from({ length: 8 }, (_, index) => ({ id: `article-${index}`, title: `Product guide ${index}`, seoTitle: "Truncated shared title", publishDate: `2026-09-${String(index + 1).padStart(2, "0")}` } as ContentPost));
+  const linked = new Set(posts.flatMap((post) => adjacentReading(post, posts).map((item) => item.id)));
+  expect(linked.size).toBe(posts.length);
+  for (const post of posts) {
+    expect(adjacentReading(post, posts).some((item) => item.id === post.id)).toBe(false);
+    expect(adjacentReading(post, posts).length).toBeLessThanOrEqual(3);
+  }
+  expect(new Set(posts.map((post) => uniquePostSeoTitle(post, posts))).size).toBe(posts.length);
+});
 
 const keyRoutes = [
   "/",
@@ -44,6 +57,18 @@ test("content lists are paginated and images load", async ({ page }) => {
   await page.goto("/blog", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".content-card")).toHaveCount(9);
   await expect(page.locator(".content-pagination")).toContainText("Page 1 of");
+});
+
+test("content pagination rejects nonexistent pages and preserves valid canonicals", async ({ request }) => {
+  for (const section of ["news", "blog"]) {
+    for (const page of ["999999", "-1", "0", "NaN", "1.5"]) {
+      const response = await request.get(`/${section}?page=${page}`);
+      expect(response.status(), `${section} page ${page}`).toBe(404);
+    }
+    const response = await request.get(`/${section}?page=2`);
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain(`rel="canonical" href="https://cheerdmotors.com/${section}?page=2"`);
+  }
 });
 
 test("product facts and managed catalog stay consistent", async ({ page }) => {

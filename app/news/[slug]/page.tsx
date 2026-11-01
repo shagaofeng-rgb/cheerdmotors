@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { findPublishedPost, listPublishedPosts } from "@/lib/backendStore";
-import { absoluteUrl, contentFallbackImage, markdownToBlocks, postPath, productUrl } from "@/lib/content";
+import { absoluteUrl, adjacentReading, contentFallbackImage, markdownToBlocks, postPath, productUrl } from "@/lib/content";
 import SiteNav from "@/components/SiteNav";
 import ContentImage from "@/components/ContentImage";
 import { products, type ProductSlug } from "@/lib/site";
@@ -27,7 +27,7 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
   const post = await findPublishedPost("news", slug);
   if (!post) notFound();
   const [relatedPosts, related] = await Promise.all([
-    listPublishedPosts("news").then((posts) => posts.filter((candidate) => candidate.id !== post.id && (candidate.category === post.category || candidate.tags.some((tag) => post.tags.includes(tag)))).slice(0, 3)),
+    listPublishedPosts("news").then((posts) => adjacentReading(post, posts)),
     Promise.resolve((post.relatedProductSlugs || []).map((relatedSlug) => products[relatedSlug as ProductSlug]).filter(Boolean)),
   ]);
   const jsonLd = {

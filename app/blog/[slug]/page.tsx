@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { findPublishedPost, listPublishedPosts } from "@/lib/backendStore";
-import { absoluteUrl, contentFallbackImage, isDuplicateBlogPost, markdownToBlocks, postPath, productUrl } from "@/lib/content";
+import { absoluteUrl, adjacentReading, contentFallbackImage, isDuplicateBlogPost, markdownToBlocks, postPath, productUrl, uniquePostSeoTitle } from "@/lib/content";
 import SiteNav from "@/components/SiteNav";
 import ContentImage from "@/components/ContentImage";
 import { products, type ProductSlug } from "@/lib/site";
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const post = await findPublishedPost("blog", slug);
   if (!post) return {};
   const posts = await listPublishedPosts("blog");
-  return { title: post.seoTitle || post.title, description: post.seoDescription || post.excerpt, alternates: { canonical: absoluteUrl(postPath(post)) }, robots: isDuplicateBlogPost(post, posts) ? { index: false, follow: true } : { index: true, follow: true }, openGraph: { title: post.title, description: post.excerpt, images: [absoluteUrl(post.coverImage)], type: "article" } };
+  return { title: uniquePostSeoTitle(post, posts), description: post.seoDescription || post.excerpt, alternates: { canonical: absoluteUrl(postPath(post)) }, robots: isDuplicateBlogPost(post, posts) ? { index: false, follow: true } : { index: true, follow: true }, openGraph: { title: post.title, description: post.excerpt, images: [absoluteUrl(post.coverImage)], type: "article" } };
 }
 
 export default async function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -22,7 +22,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
   const post = await findPublishedPost("blog", slug);
   if (!post) notFound();
   const [relatedPosts, related] = await Promise.all([
-    listPublishedPosts("blog").then((posts) => posts.filter((candidate) => candidate.id !== post.id && (candidate.category === post.category || candidate.tags.some((tag) => post.tags.includes(tag)))).slice(0, 3)),
+    listPublishedPosts("blog").then((posts) => adjacentReading(post, posts)),
     Promise.resolve((post.relatedProductSlugs?.length ? post.relatedProductSlugs : ["xceed"]).map((relatedSlug) => products[relatedSlug as ProductSlug]).filter(Boolean)),
   ]);
   const jsonLd = { "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.seoDescription || post.excerpt, image: [absoluteUrl(post.coverImage)], datePublished: post.createdAt, dateModified: post.updatedAt, author: { "@type": "Organization", name: post.author || "COWIN" }, publisher: { "@type": "Organization", name: "COWIN", url: absoluteUrl("/") }, mainEntityOfPage: absoluteUrl(postPath(post)), about: related.map((product) => product.name) };
