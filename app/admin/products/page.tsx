@@ -1,4 +1,5 @@
 import AdminShell from "@/components/AdminShell";
+import AdminEditor from "@/components/AdminEditor";
 import { zhPublishStatus } from "@/lib/adminZh";
 import { listAdminCategories, listAdminProducts } from "@/lib/backendStore";
 import AdminTimeFilter from "@/components/AdminTimeFilter";
@@ -22,13 +23,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   return (
     <AdminShell active="products">
       <div className="admin-title"><p className="eyebrow">Product CMS</p><h1>产品管理</h1><p>按商城站逻辑管理产品草稿、发布状态、SKU、库存、价格、媒体图和 SEO 字段。</p><AdminTimeFilter action="/admin/products" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="产品更新时间" summary={timeFilter.summary} /></div>
-      <section className="admin-panel admin-guidance-panel">
-        <article><span>1</span><strong>保存草稿</strong><p>先录入产品资料、图片、价格、库存和 SEO。</p></article>
-        <article><span>2</span><strong>发布产品</strong><p>状态改为已发布后，作为前台展示和商城下单数据。</p></article>
-        <article><span>3</span><strong>下架/归档</strong><p>旧产品保留后台数据，但不建议继续展示给客户。</p></article>
-      </section>
-      <section className="admin-panel">
-        <div><p className="eyebrow">快速新增</p><h2>新增产品</h2></div>
+      <AdminEditor title="新增产品">
         <form className="admin-form-grid admin-form-wide" action="/api/admin/products" method="post">
           <input name="name" placeholder="产品名称，例如 XCEED" required />
           <input name="slug" placeholder="产品链接 slug，例如 xceed" required />
@@ -53,7 +48,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <label className="admin-check"><input type="checkbox" name="allowDirectOrder" defaultChecked /> 允许 Buy Now 下单</label>
           <button type="submit">保存产品</button>
         </form>
-      </section>
+      </AdminEditor>
       <section className="admin-panel">
         <div><p className="eyebrow">产品数据库</p><h2>{rows.length} 条产品记录</h2></div>
         <AdminListControls action="/admin/products" query={query} statuses={["draft", "published", "unpublished", "scheduled", "archived"]} sortOptions={[{ value: "updated_desc", label: "最近更新" }, { value: "name_asc", label: "产品名称" }]} />

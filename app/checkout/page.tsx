@@ -1,4 +1,4 @@
-import { SiteNav } from "@/app/category-content";
+import InnerPage from "@/components/InnerPage";
 import CheckoutClient from "@/components/CheckoutClient";
 import type { Metadata } from "next";
 import { absoluteUrl } from "@/lib/content";
@@ -21,9 +21,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
   const params = await searchParams;
   const product = params.productSlug ? await getStorefrontProduct(params.productSlug) : null;
   return (
-    <>
-      <SiteNav />
+    <InnerPage>
       <CheckoutClient product={product} quantity={Number(params.quantity || 1)} variantId={params.variantId || ""} existingOrderId={params.orderId || ""} />
-    </>
+    </InnerPage>
   );
 }

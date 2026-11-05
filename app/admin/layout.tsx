@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "../inner-pages.css";
 
 export const metadata: Metadata = {
   title: "COWIN 后台管理",
@@ -6,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <div lang="zh-CN">{children}</div>;
+  return <div className="cw-admin" lang="zh-CN">{children}</div>;
 }

@@ -9,8 +9,9 @@ class DurableStoreRequestError extends Error {
   }
 }
 
-const LOCAL_DATA_DIR = process.env.VERCEL ? path.join("/tmp", "cheerdmotors-commerce") : path.join(process.cwd(), ".data");
-const KV_URL = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/$/, "");
+const PREVIEW_DATA_DIR = process.env.NODE_ENV === "development" && !process.env.VERCEL ? process.env.COWIN_LOCAL_DATA_DIR : undefined;
+const LOCAL_DATA_DIR = PREVIEW_DATA_DIR ? path.resolve(PREVIEW_DATA_DIR) : process.env.VERCEL ? path.join("/tmp", "cheerdmotors-commerce") : path.join(process.cwd(), ".data");
+const KV_URL = PREVIEW_DATA_DIR ? "" : (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/$/, "");
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "";
 const STORE_PREFIX = process.env.COMMERCE_STORE_PREFIX || "cheerdmotors-commerce";
 const READ_CACHE_TTL_MS = 2_000;

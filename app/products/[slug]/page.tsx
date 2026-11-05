@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailClient from "@/components/ProductDetailClient";
-import { SiteNav } from "@/app/category-content";
+import InnerPage from "@/components/InnerPage";
 import { absoluteUrl } from "@/lib/content";
 import { productSlugs } from "@/lib/site";
 import { getStorefrontProduct, listStorefrontProducts } from "@/lib/storefrontCatalog";
@@ -73,10 +73,9 @@ export default async function ProductPage({ params }: Props) {
     },
   ];
   return (
-    <>
-      <SiteNav />
+    <InnerPage active={product.categoryPath}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <ProductDetailClient product={product} related={related} />
-    </>
+      <ProductDetailClient key={product.slug} product={product} related={related} />
+    </InnerPage>
   );
 }

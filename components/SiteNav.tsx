@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu, Minus, Search, ShoppingBag, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -35,7 +36,12 @@ function formatPrice(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
 }
 
-export default function SiteNav() {
+export default function SiteNav({ inner = false, active }: { inner?: boolean; active?: string } = {}) {
+  const pathname = usePathname();
+  const links = inner ? [
+    ...navigation.map((item, index) => ({ ...item, label: ["Dirt bikes", "E-bikes", "Power chairs", "Parts", "News", "Guides"][index] })),
+    { href: "/contact", label: "Support" },
+  ] : navigation;
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -50,6 +56,13 @@ export default function SiteNav() {
       window.removeEventListener("cheerdmoto:add_to_cart", syncCart);
     };
   }, []);
+
+  useEffect(() => {
+    if (!inner) return;
+    const open = () => setCartOpen(true);
+    window.addEventListener("cheerdmoto:open_cart", open);
+    return () => window.removeEventListener("cheerdmoto:open_cart", open);
+  }, [inner]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -72,12 +85,12 @@ export default function SiteNav() {
   }
 
   return (
-    <header className="nav-wrap" aria-label="Main navigation">
+    <header className={inner ? "nav-wrap cw-nav" : "nav-wrap"} aria-label="Main navigation">
       <Link className="brand" href="/" onClick={() => setMenuOpen(false)}>
         COWIN
       </Link>
       <nav className="desktop-nav" aria-label="Primary">
-        {navigation.map((item) => <Link href={item.href} key={item.href}>{item.label}</Link>)}
+        {links.map((item) => <Link href={item.href} key={item.href} aria-current={inner && ((active || pathname) === item.href || pathname.startsWith(`${item.href}/`)) ? "page" : undefined}>{item.label}</Link>)}
       </nav>
       <div className="nav-actions" aria-label="Store actions">
         <Link aria-label="Search" href="/search"><Search size={18} /></Link>
@@ -92,8 +105,8 @@ export default function SiteNav() {
 
       {menuOpen ? (
         <nav className="mobile-nav-panel" id="mobile-navigation" aria-label="Mobile navigation">
-          {navigation.map((item) => <Link href={item.href} key={item.href} onClick={() => setMenuOpen(false)}>{item.label}</Link>)}
-          <Link href="/contact" onClick={() => setMenuOpen(false)}>Contact</Link>
+          {links.map((item) => <Link href={item.href} key={item.href} onClick={() => setMenuOpen(false)}>{item.label}</Link>)}
+          {!inner ? <Link href="/contact" onClick={() => setMenuOpen(false)}>Contact</Link> : null}
         </nav>
       ) : null}
 

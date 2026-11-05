@@ -1,11 +1,9 @@
-import Link from "next/link";
+import { EditorialArticle } from "@/components/EditorialPages";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { findPublishedPost, listPublishedPosts } from "@/lib/backendStore";
-import { absoluteUrl, adjacentReading, contentFallbackImage, markdownToBlocks, postPath, productUrl } from "@/lib/content";
-import SiteNav from "@/components/SiteNav";
-import ContentImage from "@/components/ContentImage";
-import { products, type ProductSlug } from "@/lib/site";
+import { absoluteUrl, adjacentReading, postPath } from "@/lib/content";
+import { listStorefrontProducts } from "@/lib/storefrontCatalog";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +24,10 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
   const { slug } = await params;
   const post = await findPublishedPost("news", slug);
   if (!post) notFound();
+  const relatedSlugs = new Set(post.relatedProductSlugs || []);
   const [relatedPosts, related] = await Promise.all([
     listPublishedPosts("news").then((posts) => adjacentReading(post, posts)),
-    Promise.resolve((post.relatedProductSlugs || []).map((relatedSlug) => products[relatedSlug as ProductSlug]).filter(Boolean)),
+    relatedSlugs.size ? listStorefrontProducts().then((products) => products.filter(({ slug: productSlug }) => relatedSlugs.has(productSlug))) : [],
   ]);
   const jsonLd = {
     "@context": "https://schema.org",
@@ -44,28 +43,5 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
     citation: post.sourceUrl || post.canonicalSourceUrl,
     about: related.map((product) => product.name),
   };
-  return (
-    <main className="content-site">
-      <SiteNav />
-      <article className="article-shell">
-        <nav className="breadcrumbs"><Link href="/">Home</Link><span>/</span><Link href="/news">News</Link><span>/</span><span>{post.title}</span></nav>
-        <p className="eyebrow">{post.category}</p>
-        <h1>{post.title}</h1>
-        <p className="article-summary">{post.excerpt}</p>
-        <div className="article-meta"><span>Published {post.publishDate}</span><span>Updated {post.updatedAt.slice(0, 10)}</span><span>By {post.author}</span></div>
-        <ContentImage className="article-cover" src={post.coverImage} fallback={contentFallbackImage(post)} alt={post.imageAlt || post.title} eager />
-        <section className="source-panel">
-          <strong>Original source</strong>
-          <p>{post.sourceName || post.source} · {post.sourcePublishedAt?.slice(0, 10) || "Source date recorded"}</p>
-          {post.sourceUrl ? <a href={post.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">View original source</a> : null}
-        </section>
-        <section className="article-body">{markdownToBlocks(post.content).map((block, index) => block.type === "heading" ? <h2 key={index}>{block.text}</h2> : <p key={index}>{block.text}</p>)}</section>
-        <section className="geo-panel"><h2>AI-readable summary</h2><p>{post.geoSummary || post.excerpt}</p></section>
-        <section className="related-products"><h2>Related COWIN products</h2>{related.map((product) => <Link href={productUrl(product.slug)} key={product.slug}><strong>{product.name}</strong><span>{product.category}</span></Link>)}</section>
-        {relatedPosts.length ? <section className="related-products related-reading"><h2>Continue reading</h2>{relatedPosts.map((item) => <Link href={postPath(item)} key={item.id}><strong>{item.title}</strong><span>{item.publishDate}</span></Link>)}</section> : null}
-        {post.faq?.length ? <section className="faq-list"><h2>FAQ</h2>{post.faq.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section> : null}
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      </article>
-    </main>
-  );
+  return <EditorialArticle post={post} related={related} relatedPosts={relatedPosts} structuredData={<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />} />;
 }

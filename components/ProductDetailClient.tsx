@@ -2,308 +2,127 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronRight, CreditCard, Maximize2, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, Truck, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import type { ProductSlug, SiteProduct } from "@/lib/site";
+import { ArrowRight, BatteryCharging, Check, Gauge, Link2, ListChecks, Maximize2, MessageSquare, Minus, Plus, RotateCw, ShieldCheck, ShoppingBag, Truck, Weight, Wrench, X, Zap } from "lucide-react";
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import type { SiteProduct } from "@/lib/site";
+import { Breadcrumbs } from "@/components/InnerPage";
+import StoreProductCard, { productPrice } from "@/components/StoreProductCard";
 
-type Props = {
-  product: SiteProduct;
-  related: SiteProduct[];
-};
+const subscribeToHydration = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
 
-function money(amount: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
+function specIcon(label: string) {
+  if (/speed/i.test(label)) return Gauge;
+  if (/torque/i.test(label)) return RotateCw;
+  if (/peak|motor/i.test(label)) return Zap;
+  if (/system|range/i.test(label)) return BatteryCharging;
+  if (/capacity/i.test(label)) return Weight;
+  if (/fit|compatibility/i.test(label)) return Link2;
+  if (/part type/i.test(label)) return Wrench;
+  return ListChecks;
 }
 
-function inStockText(inventory: number, stockStatus?: string) {
-  if (stockStatus === "out_of_stock" || inventory <= 0) return "Out of stock";
-  if (stockStatus === "preorder") return "Pre-order";
-  return "In stock";
-}
-
-export default function ProductDetailClient({ product, related }: Props) {
+export default function ProductDetailClient({ product, related }: { product: SiteProduct; related: SiteProduct[] }) {
   const variants = product.variants || [];
-  const [variantId, setVariantId] = useState(variants[0]?.id || "");
-  const activeVariant = variants.find((variant) => variant.id === variantId) || variants[0] || null;
-  const gallery = useMemo(() => {
-    const selectedImage = activeVariant?.image;
-    return Array.from(new Set([selectedImage, ...(product.gallery || []), product.image].filter(Boolean) as string[]));
-  }, [activeVariant?.image, product.gallery, product.image]);
-  const [activeImage, setActiveImage] = useState(gallery[0] || product.image);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [cartNotice, setCartNotice] = useState("");
-  const maxQuantity = activeVariant?.inventory ?? product.inventory ?? 99;
-  const purchasable = maxQuantity > 0 && product.stockStatus !== "out_of_stock";
+  const [variantId, setVariantId] = useState(variants.find((variant) => variant.inventory > 0)?.id || variants[0]?.id || "");
+  const variant = variants.find((item) => item.id === variantId);
+  const gallery = [...new Set([variant?.image, product.image, ...(product.gallery || [])].filter((image): image is string => Boolean(image)))];
+  const [selectedImage, setSelectedImage] = useState<string>();
+  const image = selectedImage && gallery.includes(selectedImage) ? selectedImage : gallery[0];
   const [quantity, setQuantity] = useState(1);
-  const price = activeVariant?.priceAmount || product.priceAmount;
-  const compareAt = activeVariant?.compareAtPriceAmount || product.compareAtPriceAmount;
+  const [tab, setTab] = useState("overview");
+  const [notice, setNotice] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const zoomButton = useRef<HTMLButtonElement>(null);
+  const limit = variant?.inventory ?? product.inventory ?? 99;
+  const purchasable = limit > 0 && product.stockStatus !== "out_of_stock";
+  const part = product.categorySlug === "accessories";
+  const price = variant?.priceAmount ?? product.priceAmount;
+  const comparePrice = variant?.compareAtPriceAmount ?? product.compareAtPriceAmount;
+  const contact = `/contact?product=${encodeURIComponent(product.slug)}`;
+  const checkout = `/checkout?${new URLSearchParams({ productSlug: product.slug, quantity: String(quantity), ...(variant ? { variantId: variant.id } : {}) })}`;
+  const facts = (product.specifications || []).filter(({ label, value }) => value && !/warranty/i.test(label)).slice(0, 4);
 
-  function clampQuantity(next: number) {
-    setQuantity(Math.max(1, Math.min(maxQuantity || 1, Number.isFinite(next) ? next : 1)));
-  }
-
-  function selectVariant(nextVariantId: string) {
-    const nextVariant = variants.find((variant) => variant.id === nextVariantId);
-    setVariantId(nextVariantId);
-    if (nextVariant?.image) setActiveImage(nextVariant.image);
-    clampQuantity(quantity);
+  function changeQuantity(next: number, max = limit) {
+    setQuantity(Math.max(1, Math.min(max || 1, Number.isFinite(next) ? Math.trunc(next) : 1)));
   }
 
   function addToCart() {
     if (!purchasable) return;
-    const item = {
-      productSlug: product.slug,
-      productName: product.name,
-      variantId: activeVariant?.id || "",
-      variantLabel: activeVariant?.label || "",
-      quantity,
-      price,
-      image: activeImage,
-      addedAt: new Date().toISOString(),
-    };
-    let existing: unknown[] = [];
     try {
-      const stored = JSON.parse(window.localStorage.getItem("cheerdmoto_cart") || "[]");
-      existing = Array.isArray(stored) ? stored : [];
+      const stored: unknown = JSON.parse(window.localStorage.getItem("cheerdmoto_cart") || "[]");
+      const existing = Array.isArray(stored) ? stored : [];
+      const item = { productSlug: product.slug, productName: product.name, variantId: variant?.id || "", variantLabel: variant?.label || "", quantity, price, image, addedAt: new Date().toISOString() };
+      window.localStorage.setItem("cheerdmoto_cart", JSON.stringify([...existing, item]));
+      window.dispatchEvent(new CustomEvent("cheerdmoto:add_to_cart", { detail: item }));
+      window.dispatchEvent(new CustomEvent("cheerdmoto:open_cart"));
+      setNotice(`${product.name} added to your bag.`);
     } catch {
-      existing = [];
+      setNotice("Your bag could not be saved. You can still buy this item directly.");
     }
-    window.localStorage.setItem("cheerdmoto_cart", JSON.stringify([...existing, item]));
-    window.dispatchEvent(new CustomEvent("cheerdmoto:add_to_cart", { detail: item }));
-    setCartNotice(`${product.name} added to cart.`);
   }
 
-  useEffect(() => {
-    if (!lightboxOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && setLightboxOpen(false);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [lightboxOpen]);
-
-  const checkoutHref = `/checkout?productSlug=${encodeURIComponent(product.slug)}&quantity=${quantity}${activeVariant ? `&variantId=${encodeURIComponent(activeVariant.id)}` : ""}`;
-
-  return (
-    <main className="pdp-shell pdp-c">
-      <nav className="pdp-breadcrumb" aria-label="Breadcrumb">
-        <Link href="/">Home</Link>
-        <ChevronRight size={14} />
-        <Link href={product.categoryPath || "/"}>{product.category}</Link>
-        <ChevronRight size={14} />
-        <span>{product.name}</span>
-      </nav>
-
-      <section className="pdp-hero">
-        <div className="pdp-gallery">
-          <button className="pdp-main-media" type="button" onClick={() => setLightboxOpen(true)} aria-label={`Open image preview for ${product.name}`}>
-            <Image src={activeImage || product.image} alt={`${product.name} product image`} width={760} height={620} priority />
-            <span className="pdp-zoom-label"><Maximize2 size={16} /> View larger</span>
-          </button>
-          <div className="pdp-thumbs" aria-label="Product images">
-            {gallery.map((image) => (
-              <button className={image === activeImage ? "active" : ""} type="button" key={image} onClick={() => setActiveImage(image)} aria-label={`View ${product.name} image`}>
-                <Image src={image} alt={`${product.name} thumbnail`} width={120} height={96} />
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <aside className="pdp-summary">
-          <div className="pdp-summary-topline">
-            <span>{product.category}</span>
-            {activeVariant?.sku || product.sku ? <span>{activeVariant?.sku || product.sku}</span> : null}
-          </div>
-          <h1>{product.name}</h1>
-          <div className="pdp-meta">
-            {product.model ? <span>Model: {product.model}</span> : null}
-          </div>
-          <div className="pdp-price-row">
-            <strong>{money(price)}</strong>
-            {compareAt && compareAt > price ? <del>{money(compareAt)}</del> : null}
-            <span className={purchasable ? "stock in" : "stock out"}>{inStockText(maxQuantity, product.stockStatus)}</span>
-          </div>
-          <p className="pdp-short">{product.shortDescription || product.description || "Product details are available for this item."}</p>
-          {product.keyFeatures?.length ? (
-            <ul className="pdp-feature-list">
-              {product.keyFeatures.slice(0, 5).map((feature) => (
-                <li key={feature}><Check size={16} />{feature}</li>
-              ))}
-            </ul>
-          ) : null}
-
-          {variants.length ? (
-            <div className="pdp-option-group">
-              <span>Options</span>
-              <div className="pdp-variant-grid">
-                {variants.map((variant) => (
-                  <button key={variant.id} type="button" className={variant.id === activeVariant?.id ? "selected" : ""} disabled={variant.inventory < 1} aria-pressed={variant.id === activeVariant?.id} onClick={() => selectVariant(variant.id)}>
-                    <strong>{variant.label}</strong>
-                    <small>{variant.inventory > 0 ? `${variant.inventory} available` : "Out of stock"}</small>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          <div className="pdp-qty-row">
-            <label htmlFor="pdp-quantity">Quantity</label>
-            <div className="qty-control">
-              <button type="button" onClick={() => clampQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={16} /></button>
-              <input id="pdp-quantity" type="number" min={1} max={maxQuantity || 1} value={quantity} onChange={(event) => clampQuantity(Number(event.target.value))} />
-              <button type="button" onClick={() => clampQuantity(quantity + 1)} disabled={quantity >= maxQuantity} aria-label="Increase quantity"><Plus size={16} /></button>
-            </div>
-          </div>
-
-          <div className="pdp-cta-grid">
-            <Link className={`button primary buy-now ${purchasable ? "" : "disabled"}`} href={purchasable ? checkoutHref : "#"} aria-disabled={!purchasable}>Buy Now <ArrowRight size={17} /></Link>
-            <button className="button ghost add-cart" type="button" disabled={!purchasable} onClick={addToCart}><ShoppingBag size={17} /> Add to Cart</button>
-          </div>
-          {cartNotice ? <p className="pdp-cart-notice" role="status">{cartNotice}</p> : null}
-
-          <PaymentTrustBadges />
-          <div className="pdp-service-notes">
-            <span><Truck size={16} /> Global shipping confirmed after order review</span>
-            <span><PackageCheck size={16} /> Warranty and support recorded with your order</span>
-          </div>
-        </aside>
-      </section>
-
-      <TrustBar />
-      <QuickSpecs product={product} />
-      <ProductDetails product={product} />
-      <RelatedItems related={related} />
-
-      <div className="pdp-mobile-bar">
-        <strong>{money(price)}</strong>
-        <button type="button" disabled={!purchasable} onClick={addToCart}><ShoppingBag size={16} /> Add</button>
-        <Link className={purchasable ? "" : "disabled"} href={purchasable ? checkoutHref : "#"} aria-disabled={!purchasable}>Buy Now <ArrowRight size={16} /></Link>
-      </div>
-
-      {lightboxOpen ? (
-        <div className="pdp-lightbox" role="dialog" aria-modal="true">
-          <button type="button" aria-label="Close image preview" onClick={() => setLightboxOpen(false)}><X size={22} /></button>
-          <Image src={activeImage || product.image} alt={`${product.name} enlarged product image`} width={1100} height={820} />
-        </div>
-      ) : null}
-    </main>
-  );
-}
-
-function TrustBar() {
-  return (
-    <section className="pdp-trust-bar" aria-label="Store trust signals">
-      <span><ShieldCheck size={16} /> Secure Payment</span>
-      <span><Truck size={16} /> Global Shipping</span>
-      <span><PackageCheck size={16} /> Reliable Service</span>
-      <span><Check size={16} /> Quality Guarantee</span>
-    </section>
-  );
-}
-
-function PaymentTrustBadges() {
-  return (
-    <div className="payment-trust">
-      <CreditCard size={18} />
+  return <main className="cw-wrap cw-pdp">
+    <Breadcrumbs items={[{ label: product.category, href: product.categoryPath }, { label: product.name }]} />
+    <section className="cw-pdp-grid">
       <div>
-        <strong>Secure credit card checkout</strong>
-        <span>Payment information is processed securely. COWIN does not store card details.</span>
+        <div className="cw-stage">
+          <span className="cw-sku">{variant?.sku || product.sku}</span>
+          <Image src={image} alt={`${product.name} product photo`} fill sizes="(max-width: 720px) 100vw, 54vw" preload unoptimized={image.startsWith("https://")} />
+          <button ref={zoomButton} className="cw-icon-button cw-zoom" type="button" title="Enlarge product photo" aria-label="Enlarge product photo" onClick={() => dialog.current?.showModal()}><Maximize2 size={19} aria-hidden="true" /></button>
+        </div>
+        {gallery.length > 1 && <div className="cw-thumbs" aria-label="Product photos">{gallery.map((src, index) => <button type="button" key={src} aria-pressed={src === image} aria-label={`View photo ${index + 1}`} onClick={() => setSelectedImage(src)}><Image src={src} alt="" fill sizes="74px" unoptimized={src.startsWith("https://")} /></button>)}</div>}
       </div>
-    </div>
-  );
-}
-
-function QuickSpecs({ product }: { product: SiteProduct }) {
-  const specs = product.specifications?.length ? product.specifications : product.specs.map((value, index) => ({ label: `Spec ${index + 1}`, value }));
-  return (
-    <section className="pdp-quick-specs" aria-label="Quick specifications">
-      {specs.slice(0, 6).filter((spec) => spec.value).map((spec) => (
-        <article key={`${spec.label}-${spec.value}`}>
-          <span>{spec.label}</span>
-          <strong>{spec.value}</strong>
-        </article>
-      ))}
+      <section className="cw-purchase" aria-label="Purchase options">
+        <p className="cw-kicker">{product.category}</p><h1>{product.name}</h1><p className="cw-description">{product.shortDescription || product.description}</p>
+        <div className="cw-price-row"><div><strong>{productPrice(price)}</strong>{comparePrice && comparePrice > price ? <del>{productPrice(comparePrice)}</del> : null}</div><span className="cw-stock" data-available={purchasable}>{purchasable ? product.stockStatus === "preorder" ? "Pre-order" : "In stock" : "Out of stock"}</span></div>
+        {variants.length > 0 && <fieldset className="cw-variants"><legend>{part ? "Configuration" : "Select configuration"}</legend><div>{variants.map((item) => <button type="button" key={item.id} aria-pressed={item.id === variantId} disabled={item.inventory < 1} onClick={() => { setVariantId(item.id); setSelectedImage(undefined); changeQuantity(quantity, item.inventory); setNotice(""); }}>
+          {item.options.Color && <span className="cw-swatch" data-color={/orange/i.test(item.options.Color) ? "orange" : "black"} aria-hidden="true" />}{item.label}
+        </button>)}</div></fieldset>}
+        <div className="cw-buy-row">
+          <div className="cw-stepper" role="group" aria-label="Quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => changeQuantity(quantity - 1)}><Minus size={16} /></button><output aria-live="polite">{quantity}</output><button type="button" aria-label="Increase quantity" disabled={quantity >= limit} onClick={() => changeQuantity(quantity + 1)}><Plus size={16} /></button></div>
+          <button className="cw-button cw-primary" type="button" disabled={!purchasable} onClick={addToCart}><ShoppingBag size={18} aria-hidden="true" /> Add to bag</button>
+          {purchasable ? <Link className="cw-button" href={checkout}>Buy now <ArrowRight size={17} aria-hidden="true" /></Link> : <Link className="cw-button" href={contact}>Ask about stock <ArrowRight size={17} aria-hidden="true" /></Link>}
+        </div>
+        <div className="cw-buy-help"><button type="button" onClick={() => { setTab("ownership"); document.getElementById("product-tabs")?.scrollIntoView({ block: "nearest" }); document.getElementById("product-tab-ownership")?.focus({ preventScroll: true }); }}><Truck size={16} aria-hidden="true" /> Delivery &amp; warranty</button><Link href={contact}><MessageSquare size={16} aria-hidden="true" /> Ask a question</Link></div>
+        {notice && <p className="cw-notice" role="status">{notice}</p>}
+      </section>
     </section>
-  );
+    {facts.length > 0 && <dl className="cw-facts" data-count={facts.length}>{facts.map(({ label, value }) => { const Icon = specIcon(label); return <div key={label}><Icon size={19} aria-hidden="true" /><dt>{label}</dt><dd>{value}</dd></div>; })}</dl>}
+    <ProductTabs product={product} related={related} selected={tab} select={setTab} contact={contact} />
+    {related.length > 0 && <section className="cw-band"><h2>Related models &amp; parts</h2><div className="cw-grid">{related.map((item) => <StoreProductCard product={item} key={item.slug} />)}</div></section>}
+    <dialog ref={dialog} className="cw-photo-dialog" aria-label={`${product.name} enlarged photo`} onClose={() => zoomButton.current?.focus()} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <button className="cw-icon-button" type="button" aria-label="Close image preview" onClick={() => dialog.current?.close()}><X size={20} /></button>
+      <Image src={image} alt={`${product.name} enlarged photo`} width={1200} height={850} unoptimized={image.startsWith("https://")} />
+    </dialog>
+  </main>;
 }
 
-function ProductDetails({ product }: { product: SiteProduct }) {
-  const faqs = product.faq?.length ? product.faq : [
-    { question: "How do I choose the right option?", answer: "Select the option that matches your preferred configuration. If compatibility matters, contact support before ordering." },
-    { question: "Is this item in stock?", answer: "The product page shows current availability based on website inventory data." },
-    { question: "What payment methods are available?", answer: "Checkout supports the payment methods enabled for the store. Card payment is handled through the secure payment flow, not inside this product page." },
-    { question: "How long does shipping take?", answer: "Shipping method and delivery timing are confirmed after order review." },
+function ProductTabs({ product, related, selected, select, contact }: { product: SiteProduct; related: SiteProduct[]; selected: string; select: (id: string) => void; contact: string }) {
+  const ready = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
+  const part = product.categorySlug === "accessories";
+  const specs = product.specifications || [];
+  const groups = [...new Set(specs.map((item) => item.group || "Product details"))];
+  const comparison = [product, ...related.filter((item) => item.categorySlug === product.categorySlug)];
+  const tabs: { id: string; label: string; content: ReactNode }[] = [
+    { id: "overview", label: part ? "Fitment" : "Overview", content: <div className="cw-detail-columns"><div><h2>{part ? "Compatibility & use" : product.model || product.name}</h2><p>{product.description || product.shortDescription}</p>{part && <Link className="cw-text-link" href={contact}>Confirm model fit <ArrowRight size={16} /></Link>}</div>{product.keyFeatures?.length ? <ul className="cw-checks">{product.keyFeatures.map((feature) => <li key={feature}><Check size={17} aria-hidden="true" />{feature}</li>)}</ul> : null}</div> },
+    { id: "specs", label: "Specifications", content: <div className="cw-detail-columns">{groups.length ? groups.map((group) => <section key={group}><h2>{group}</h2><dl className="cw-spec-table">{specs.filter((item) => (item.group || "Product details") === group).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>) : <ul>{product.specs.map((spec) => <li key={spec}>{spec}</li>)}</ul>}</div> },
+    { id: "box", label: "In the box", content: <><h2>Included items</h2>{product.packageIncludes?.length ? <ul className="cw-checks">{product.packageIncludes.map((item) => <li key={item}><Check size={17} aria-hidden="true" />{item}</li>)}</ul> : <Link className="cw-text-link" href={contact}>Confirm package contents <ArrowRight size={16} /></Link>}</> },
+    { id: "ownership", label: "Shipping & support", content: <><div className="cw-detail-columns"><div><h2><Truck size={19} aria-hidden="true" /> Delivery</h2><p>{product.shippingInfo || "Delivery timing is confirmed after order review."}</p></div><div><h2><ShieldCheck size={19} aria-hidden="true" /> Warranty</h2><p>{product.warranty || "Warranty depends on final order terms."}</p></div></div>{product.faq?.map(({ question, answer }) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}<div className="cw-inline-links"><Link className="cw-button" href={contact}>Contact support <MessageSquare size={16} /></Link><Link href="/terms">View terms</Link><Link href="/privacy">Privacy policy</Link></div></> },
   ];
-  return (
-    <section className="pdp-details-section" aria-labelledby="pdp-details-title">
-      <header className="pdp-details-heading">
-        <h2 id="pdp-details-title">Everything that matters.</h2>
-        <p>Product construction, specifications, package contents and ownership information for {product.name}.</p>
-      </header>
-      <div className="pdp-details">
-        <details open>
-          <summary>Description</summary>
-          <p>{product.description || product.shortDescription || "Detailed product description will be available soon."}</p>
-          {product.keyFeatures?.length ? <ul>{product.keyFeatures.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
-        </details>
-        {product.specifications?.length ? (
-          <details open>
-            <summary>Specifications</summary>
-            <div className="spec-table">
-              {product.specifications.map((spec) => (
-                <div key={`${spec.label}-${spec.value}`}>
-                  <span>{spec.label}</span>
-                  <strong>{spec.value}</strong>
-                </div>
-              ))}
-            </div>
-          </details>
-        ) : null}
-        {product.packageIncludes?.length ? (
-          <details>
-            <summary>Package Includes</summary>
-            <ul>{product.packageIncludes.map((item) => <li key={item}>{item}</li>)}</ul>
-          </details>
-        ) : null}
-        <details>
-          <summary>Shipping & Returns</summary>
-          <p>{product.shippingInfo || "Shipping method, delivery timing and returns are confirmed during order handling."}</p>
-          <p>{product.warranty || "Warranty coverage depends on final order terms."}</p>
-          <p><Link href="/terms">View terms</Link> · <Link href="/privacy">Privacy policy</Link></p>
-        </details>
-        <details>
-          <summary>FAQ</summary>
-          <div className="faq-stack">
-            {faqs.map((faq) => (
-              <details key={faq.question}>
-                <summary>{faq.question}</summary>
-                <p>{faq.answer}</p>
-              </details>
-            ))}
-          </div>
-        </details>
-      </div>
-    </section>
-  );
-}
+  if (!part && comparison.length > 1) tabs.push({ id: "compare", label: "Compare models", content: <div className="cw-scroll-table" tabIndex={0} role="region" aria-label="Compare models"><table><thead><tr><th scope="col">Model</th>{comparison.map((item) => <th scope="col" key={item.slug}><Link href={`/products/${item.slug}`}>{item.name}</Link></th>)}</tr></thead><tbody><tr><th scope="row">Price</th>{comparison.map((item) => <td key={item.slug}>{productPrice(item.priceAmount)}</td>)}</tr><tr><th scope="row">Highlights</th>{comparison.map((item) => <td key={item.slug}>{item.specs.join(" / ")}</td>)}</tr></tbody></table></div> });
 
-function RelatedItems({ related }: { related: SiteProduct[] }) {
-  const visualRelated = related.filter((item) => item.image.startsWith("/volt-lab/products/"));
-  if (!visualRelated.length) return null;
-  return (
-    <section className="pdp-related">
-      <div className="pdp-related-heading">
-        <h2>Keep moving.</h2>
-        <p>Parts, platforms and products connected to this ownership path.</p>
-      </div>
-      <div className={`pdp-related-grid ${visualRelated.length === 1 ? "single" : ""}`}>
-        {visualRelated.map((item) => (
-          <Link className="pdp-related-card" href={`/products/${item.slug as ProductSlug}`} key={item.slug}>
-            <span>{item.category}</span>
-            <Image src={item.image} alt={`${item.name} related product`} width={520} height={360} />
-            <h3>{item.name}</h3>
-            <div><strong>{money(item.priceAmount)}</strong><span>Details <ArrowRight size={16} /></span></div>
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
+  function onKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = ({ ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 } as Record<string, number>)[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    select(tabs[next].id);
+    document.getElementById(`product-tab-${tabs[next].id}`)?.focus();
+  }
+
+  return <section aria-label="Product details">
+    <div className="cw-tabs" id="product-tabs" role="tablist" aria-label="Product information" aria-busy={!ready}>{tabs.map(({ id, label }, index) => <button type="button" key={id} role="tab" id={`product-tab-${id}`} aria-selected={selected === id} aria-controls={`product-panel-${id}`} tabIndex={selected === id ? 0 : -1} disabled={!ready} onKeyDown={(event) => onKey(event, index)} onClick={() => select(id)}>{label}</button>)}</div>
+    {tabs.map(({ id, content }) => <section key={id} className="cw-tab-content" role="tabpanel" id={`product-panel-${id}`} aria-labelledby={`product-tab-${id}`} tabIndex={0} hidden={selected !== id}>{content}</section>)}
+  </section>;
 }

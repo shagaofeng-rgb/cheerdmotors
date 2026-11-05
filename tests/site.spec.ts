@@ -90,7 +90,9 @@ test("COWIN branding is consistent across public surfaces", async ({ page, reque
   for (const route of ["/", "/electric-bikes", "/products/xceed", "/news", "/blog", "/contact", "/admin/login"]) {
     await page.goto(route, { waitUntil: "domcontentloaded" });
     await expect(page.locator("body"), route).toContainText("COWIN");
-    expect(await page.locator("body").innerText(), route).not.toMatch(/CHEERDMOTO(?!R)/i);
+    const text = await page.locator("body").innerText();
+    if (route === "/contact") await expect(page.getByRole("link", { name: "info@cheerdmotos.com" })).toHaveAttribute("href", "mailto:info@cheerdmotos.com");
+    expect(text.replaceAll("info@cheerdmotos.com", ""), route).not.toMatch(/CHEERDMOTO(?!R)/i);
   }
 
   const rss = await request.get("/news/rss.xml");
@@ -124,7 +126,7 @@ test("protected APIs reject unauthenticated requests and test analytics is not s
   expect(await analytics.json()).toMatchObject({ ok: true, recorded: false });
   const health = await request.get("/api/health");
   expect(health.status()).toBe(200);
-  expect(await health.json()).toMatchObject({ ok: true, store: { configured: true } });
+  expect(await health.json()).toMatchObject({ ok: true, store: process.env.PLAYWRIGHT_LOCAL_STORE === "1" ? { configured: false, provider: "local_file" } : { configured: true } });
   expect(health.headers()["x-content-type-options"]).toBe("nosniff");
   expect(health.headers()["x-frame-options"]).toBe("DENY");
 });

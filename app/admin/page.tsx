@@ -16,11 +16,13 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   const timeFilter = parseAdminTimeFilter(await searchParams);
   const [snapshot, backend] = await Promise.all([getCommerceSnapshot({ from: timeFilter.from, to: timeFilter.to }), getAdminDashboardData({ from: timeFilter.from, to: timeFilter.to })]);
   const stableStore = durableStoreConfigured();
+  const trend = backend.traffic.trend.slice(-14);
+  const peak = Math.max(1, ...trend.map((row) => row.visitors));
   return (
     <AdminShell active="dashboard">
       <div className="admin-title">
         <p className="eyebrow">B2B + B2C 后台系统</p>
-        <h1>订单、线索、内容与转化数据</h1>
+        <h1>数据总览</h1>
         <p>真实访客、订单、内容与客户线索统一读取；机器人、测试及内部流量已从核心统计隔离。</p>
         <AdminTimeFilter action="/admin" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="数据统计时间" summary={timeFilter.summary} />
       </div>
@@ -35,7 +37,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         <article><span>转化率</span><strong>{backend.metrics.conversionRate}%</strong><small>订单 / 独立访客</small></article>
       </div>
       <section className="admin-panel admin-operations-overview">
-        <div><p className="eyebrow">今日运营信号</p><h2>真实流量概览</h2><p>按当前时间范围，仅统计通过流量质量规则的访客。</p></div>
+        <div><p className="eyebrow">访客分析</p><h2>真实流量概览</h2><p>按当前时间范围，仅统计通过流量质量规则的访客。</p></div>
+        {trend.length > 0 && <div className="cw-admin-trend"><h3>每日独立访客（最近 {trend.length} 个有访问的日期）</h3><ul>{trend.map(({ date, visitors }) => <li key={date}><time dateTime={date}>{date.slice(5)}</time><meter min={0} max={peak} value={visitors} aria-label={`${date} 独立访客`} /><strong>{visitors}</strong></li>)}</ul></div>}
         <div className="admin-two-col">
           <div className="admin-bar-list"><h3>来源渠道</h3>{backend.traffic.channels.length ? backend.traffic.channels.slice(0, 6).map((row) => <p key={row.label}><span>{row.label}</span><strong>{row.value}</strong></p>) : <p><span>暂无真实流量</span><strong>0</strong></p>}</div>
           <div className="admin-bar-list"><h3>国家/地区</h3>{backend.countries.length ? backend.countries.slice(0, 6).map((row) => <p key={row.label}><span>{row.label}</span><strong>{row.value}</strong></p>) : <p><span>暂无地区数据</span><strong>0</strong></p>}</div>
