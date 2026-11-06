@@ -11,5 +11,5 @@ function authorized(request: Request) {
 export async function GET(request: Request) {
   if (!authorized(request)) return Response.json({ ok: false, error: "Unauthorized or CRON_SECRET missing." }, { status: 401 });
   const result = await runScheduledGoogleSearchSync();
-  return Response.json(result, { status: result.ok ? 200 : 207, headers: { "Cache-Control": "no-store" } });
+  return Response.json(result, { status: result.ok ? 200 : 502, headers: { "Cache-Control": "no-store" } });
 }

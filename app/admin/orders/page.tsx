@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import { zhOrderStatus, zhPaymentMethod, zhPaymentStatus } from "@/lib/adminZh";
-import { readStoreOrders } from "@/lib/commerceStore";
+import { orderItemLabels, readStoreOrders } from "@/lib/commerceStore";
 import { AdminListControls, AdminPagination } from "@/components/AdminListControls";
 import { paginate, parseAdminListQuery } from "@/lib/adminList";
 import AdminTimeFilter from "@/components/AdminTimeFilter";
@@ -20,7 +20,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   const orders = (await readStoreOrders()).slice().reverse().filter((order) => {
     const needle = query.search.toLowerCase();
     const time = new Date(order.createdAt).getTime();
-    return time >= timeFilter.from.getTime() && time <= timeFilter.to.getTime() && (!needle || `${order.id} ${order.customer.name} ${order.customer.email} ${order.productName}`.toLowerCase().includes(needle)) && (!query.country || order.customer.country === query.country);
+    return time >= timeFilter.from.getTime() && time <= timeFilter.to.getTime() && (!needle || `${order.id} ${order.customer.name} ${order.customer.email} ${orderItemLabels(order).join(" ")}`.toLowerCase().includes(needle)) && (!query.country || order.customer.country === query.country);
   });
   const page = paginate(orders, query);
   const countries = [...new Set(orders.map((order) => order.customer.country).filter(Boolean))].sort();
@@ -37,7 +37,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                 <tr key={order.id}>
                   <td><strong>{order.id}</strong><br /><small>{zhOrderStatus(order.status)}</small></td>
                   <td>{order.customer.name}<br /><small>{order.customer.email} | {order.customer.country}</small></td>
-                  <td>{order.productName} x {order.quantity}</td>
+                  <td>{orderItemLabels(order).join("; ")}</td>
                   <td>{money(order.total)}</td>
                   <td>{zhPaymentMethod(order.paymentMethod)}<br /><small>{zhPaymentStatus(order.gatewayStatus)}</small><br /><small>{order.paymentId || order.transactionId || "Payment ID waiting"}</small></td>
                   <td>{order.logisticsStatus}<br /><small>{order.trackingNumber || "暂无物流单号"}</small></td>

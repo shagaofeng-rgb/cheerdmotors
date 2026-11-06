@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ContentPost } from "@/lib/backendStore";
+import type { ContentPost, PublicPostSummary } from "@/lib/backendStore";
 import { contentFallbackImage, markdownToBlocks, postPath } from "@/lib/content";
 import type { SiteProduct } from "@/lib/site";
 import InnerPage, { Breadcrumbs, PageIntro } from "@/components/InnerPage";
@@ -14,10 +14,10 @@ const editorial = {
   blog: { title: "Buying guides", description: "Compare models, evaluate fit and plan ownership.", section: "Explore guides", featured: "Featured guide", empty: "No published guides yet" },
 };
 
-export function EditorialIndex({ type, posts, page, totalPages, categories, category }: { type: "news" | "blog"; posts: ContentPost[]; page: number; totalPages: number; categories?: string[]; category?: string }) {
+export function EditorialIndex({ type, posts, page, totalPages, categories, category }: { type: "news" | "blog"; posts: PublicPostSummary[]; page: number; totalPages: number; categories?: string[]; category?: string }) {
   const copy = editorial[type];
   const path = `/${type}`;
-  const featured = page === 1 ? posts[0] : undefined;
+  const featured = type === "blog" && page === 1 ? posts[0] : undefined;
   const entries = featured ? posts.slice(1) : posts;
   return <InnerPage><main className="cw-wrap cw-editorial">
     <Breadcrumbs items={[{ label: copy.title }]} /><PageIntro label="COWIN journal" title={copy.title}><p>{copy.description}</p></PageIntro>
@@ -29,7 +29,7 @@ export function EditorialIndex({ type, posts, page, totalPages, categories, cate
   </main></InnerPage>;
 }
 
-export function EditorialArticle({ post, related, relatedPosts, structuredData }: { post: ContentPost; related: SiteProduct[]; relatedPosts: ContentPost[]; structuredData: ReactNode }) {
+export function EditorialArticle({ post, related, relatedPosts, structuredData }: { post: ContentPost; related: SiteProduct[]; relatedPosts: PublicPostSummary[]; structuredData: ReactNode }) {
   const copy = editorial[post.type];
   const blocks = markdownToBlocks(post.content);
   const headings = blocks.flatMap((block, index) => block.type === "heading" ? [{ title: block.text, id: `section-${index}` }] : []);

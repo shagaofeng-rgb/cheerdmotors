@@ -5,4 +5,9 @@ legacy-site
 design-reference
 design-reference-full
 backups
+output
+.data
+.env*
+playwright-report
+test-results
 *.log

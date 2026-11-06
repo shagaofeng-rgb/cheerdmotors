@@ -192,6 +192,20 @@ summary {
   background: rgba(0, 0, 0, 0.46);
 }
 
+dialog.cart-layer {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+dialog.cart-layer:not([open]) { display: none; }
+dialog.cart-layer::backdrop { background: transparent; }
+
 .cart-panel {
   display: grid;
   grid-template-rows: auto 1fr auto auto;
@@ -203,6 +217,7 @@ summary {
   background: #07151d;
   border-left: 1px solid var(--line);
   box-shadow: -24px 0 56px rgba(0, 0, 0, 0.3);
+  overflow-y: auto;
 }
 
 .cart-panel-head,

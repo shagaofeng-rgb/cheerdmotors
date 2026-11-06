@@ -1,7 +1,7 @@
 import { EditorialIndex } from "@/components/EditorialPages";
 import type { Metadata } from "next";
-import { listPublishedPosts } from "@/lib/backendStore";
-import { absoluteUrl, postPath } from "@/lib/content";
+import { listPublicPostSummaries } from "@/lib/backendStore";
+import { absoluteUrl } from "@/lib/content";
 import { notFound } from "next/navigation";
 import { publicPageNumber } from "@/lib/publicPagination";
 
@@ -26,7 +26,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const category = Array.isArray(params.category) ? params.category[0] : params.category;
   const page = publicPageNumber(params.page);
-  const allPosts = await listPublishedPosts("news");
+  const allPosts = await listPublicPostSummaries("news");
   const filteredPosts = allPosts.filter((post) => !category || post.category === category || post.tags.includes(category));
   const totalPages = Math.max(1, Math.ceil(filteredPosts.length / PAGE_SIZE));
   if (page > totalPages) notFound();

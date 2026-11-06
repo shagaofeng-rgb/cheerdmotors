@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowRight, BatteryCharging, Check, Gauge, Link2, ListChecks, Maximize2, MessageSquare, Minus, Plus, RotateCw, ShieldCheck, ShoppingBag, Truck, Weight, Wrench, X, Zap } from "lucide-react";
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import type { SiteProduct } from "@/lib/site";
+import { CART_STORAGE_KEY, MAX_CHECKOUT_LINES, MAX_CHECKOUT_QUANTITY, readCartItems } from "@/lib/checkout";
+import { dualUnit } from "@/lib/productMeasurements";
 import { Breadcrumbs } from "@/components/InnerPage";
 import StoreProductCard, { productPrice } from "@/components/StoreProductCard";
 
@@ -35,10 +37,11 @@ export default function ProductDetailClient({ product, related }: { product: Sit
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const zoomButton = useRef<HTMLButtonElement>(null);
-  const limit = variant?.inventory ?? product.inventory ?? 99;
-  const purchasable = limit > 0 && product.stockStatus !== "out_of_stock";
+  const limit = Math.min(variant?.inventory ?? product.inventory ?? 0, MAX_CHECKOUT_QUANTITY);
+  const available = limit > 0 && product.stockStatus !== "out_of_stock";
   const part = product.categorySlug === "accessories";
   const price = variant?.priceAmount ?? product.priceAmount;
+  const purchasable = available && price > 0;
   const comparePrice = variant?.compareAtPriceAmount ?? product.compareAtPriceAmount;
   const contact = `/contact?product=${encodeURIComponent(product.slug)}`;
   const checkout = `/checkout?${new URLSearchParams({ productSlug: product.slug, quantity: String(quantity), ...(variant ? { variantId: variant.id } : {}) })}`;
@@ -49,17 +52,24 @@ export default function ProductDetailClient({ product, related }: { product: Sit
   }
 
   function addToCart() {
-    if (!purchasable) return;
+    if (!purchasable || product.allowCart === false || product.allowDirectOrder === false) return;
     try {
-      const stored: unknown = JSON.parse(window.localStorage.getItem("cheerdmoto_cart") || "[]");
-      const existing = Array.isArray(stored) ? stored : [];
-      const item = { productSlug: product.slug, productName: product.name, variantId: variant?.id || "", variantLabel: variant?.label || "", quantity, price, image, addedAt: new Date().toISOString() };
-      window.localStorage.setItem("cheerdmoto_cart", JSON.stringify([...existing, item]));
+      const existing = readCartItems();
+      const sameItem = (item: { productSlug: string; variantId?: string }) => item.productSlug === product.slug && (item.variantId || "") === (variant?.id || "");
+      const sameLines = existing.filter(sameItem);
+      const nextQuantity = quantity + sameLines.reduce((total, item) => total + item.quantity, 0);
+      if (nextQuantity > limit || quantity + existing.filter((item) => item.productSlug === product.slug).reduce((total, item) => total + item.quantity, 0) > (product.inventory ?? 0)) {
+        setNotice("The selected quantity exceeds current stock for your bag.");
+        return;
+      }
+      if (existing.length - sameLines.length >= MAX_CHECKOUT_LINES) { setNotice("Your bag has reached its item limit."); return; }
+      const item = { productSlug: product.slug, productName: product.name, variantId: variant?.id || "", variantLabel: variant?.label || "", quantity: nextQuantity, price };
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify([...existing.filter((entry) => !sameItem(entry)), item]));
       window.dispatchEvent(new CustomEvent("cheerdmoto:add_to_cart", { detail: item }));
       window.dispatchEvent(new CustomEvent("cheerdmoto:open_cart"));
       setNotice(`${product.name} added to your bag.`);
     } catch {
-      setNotice("Your bag could not be saved. You can still buy this item directly.");
+      setNotice("Your bag could not be saved. You can still request this item directly.");
     }
   }
 
@@ -76,20 +86,20 @@ export default function ProductDetailClient({ product, related }: { product: Sit
       </div>
       <section className="cw-purchase" aria-label="Purchase options">
         <p className="cw-kicker">{product.category}</p><h1>{product.name}</h1><p className="cw-description">{product.shortDescription || product.description}</p>
-        <div className="cw-price-row"><div><strong>{productPrice(price)}</strong>{comparePrice && comparePrice > price ? <del>{productPrice(comparePrice)}</del> : null}</div><span className="cw-stock" data-available={purchasable}>{purchasable ? product.stockStatus === "preorder" ? "Pre-order" : "In stock" : "Out of stock"}</span></div>
+        <div className="cw-price-row"><div><strong>{price > 0 ? productPrice(price) : "Request pricing"}</strong>{price > 0 && comparePrice && comparePrice > price ? <del>{productPrice(comparePrice)}</del> : null}</div><span className="cw-stock" data-available={available}>{available ? product.stockStatus === "preorder" ? "Pre-order" : "In stock" : "Out of stock"}</span></div>
         {variants.length > 0 && <fieldset className="cw-variants"><legend>{part ? "Configuration" : "Select configuration"}</legend><div>{variants.map((item) => <button type="button" key={item.id} aria-pressed={item.id === variantId} disabled={item.inventory < 1} onClick={() => { setVariantId(item.id); setSelectedImage(undefined); changeQuantity(quantity, item.inventory); setNotice(""); }}>
           {item.options.Color && <span className="cw-swatch" data-color={/orange/i.test(item.options.Color) ? "orange" : "black"} aria-hidden="true" />}{item.label}
         </button>)}</div></fieldset>}
         <div className="cw-buy-row">
           <div className="cw-stepper" role="group" aria-label="Quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => changeQuantity(quantity - 1)}><Minus size={16} /></button><output aria-live="polite">{quantity}</output><button type="button" aria-label="Increase quantity" disabled={quantity >= limit} onClick={() => changeQuantity(quantity + 1)}><Plus size={16} /></button></div>
-          <button className="cw-button cw-primary" type="button" disabled={!purchasable} onClick={addToCart}><ShoppingBag size={18} aria-hidden="true" /> Add to bag</button>
-          {purchasable ? <Link className="cw-button" href={checkout}>Buy now <ArrowRight size={17} aria-hidden="true" /></Link> : <Link className="cw-button" href={contact}>Ask about stock <ArrowRight size={17} aria-hidden="true" /></Link>}
+          <button className="cw-button cw-primary" type="button" disabled={!purchasable || product.allowCart === false || product.allowDirectOrder === false} onClick={addToCart}><ShoppingBag size={18} aria-hidden="true" /> Add to bag</button>
+          {purchasable && product.allowDirectOrder !== false ? <Link className="cw-button" href={checkout}>Request order <ArrowRight size={17} aria-hidden="true" /></Link> : <Link className="cw-button" href={contact}>Ask about availability <ArrowRight size={17} aria-hidden="true" /></Link>}
         </div>
-        <div className="cw-buy-help"><button type="button" onClick={() => { setTab("ownership"); document.getElementById("product-tabs")?.scrollIntoView({ block: "nearest" }); document.getElementById("product-tab-ownership")?.focus({ preventScroll: true }); }}><Truck size={16} aria-hidden="true" /> Delivery &amp; warranty</button><Link href={contact}><MessageSquare size={16} aria-hidden="true" /> Ask a question</Link></div>
+        <div className="cw-buy-help"><button type="button" onClick={() => { setTab("ownership"); document.getElementById("product-tabs")?.scrollIntoView({ block: "nearest" }); document.getElementById("product-tab-ownership")?.focus({ preventScroll: true }); }}><Truck size={16} aria-hidden="true" /> Delivery &amp; warranty</button><Link href={contact}><MessageSquare size={16} aria-hidden="true" /> Ask a question</Link><Link href={`${contact}&topic=bulk`}>Request a bulk quote</Link></div>
         {notice && <p className="cw-notice" role="status">{notice}</p>}
       </section>
     </section>
-    {facts.length > 0 && <dl className="cw-facts" data-count={facts.length}>{facts.map(({ label, value }) => { const Icon = specIcon(label); return <div key={label}><Icon size={19} aria-hidden="true" /><dt>{label}</dt><dd>{value}</dd></div>; })}</dl>}
+    {facts.length > 0 && <dl className="cw-facts" data-count={facts.length}>{facts.map(({ label, value }) => { const Icon = specIcon(label); return <div key={label}><Icon size={19} aria-hidden="true" /><dt>{label}</dt><dd>{dualUnit(value)}</dd></div>; })}</dl>}
     <ProductTabs product={product} related={related} selected={tab} select={setTab} contact={contact} />
     {related.length > 0 && <section className="cw-band"><h2>Related models &amp; parts</h2><div className="cw-grid">{related.map((item) => <StoreProductCard product={item} key={item.slug} />)}</div></section>}
     <dialog ref={dialog} className="cw-photo-dialog" aria-label={`${product.name} enlarged photo`} onClose={() => zoomButton.current?.focus()} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
@@ -107,7 +117,7 @@ function ProductTabs({ product, related, selected, select, contact }: { product:
   const comparison = [product, ...related.filter((item) => item.categorySlug === product.categorySlug)];
   const tabs: { id: string; label: string; content: ReactNode }[] = [
     { id: "overview", label: part ? "Fitment" : "Overview", content: <div className="cw-detail-columns"><div><h2>{part ? "Compatibility & use" : product.model || product.name}</h2><p>{product.description || product.shortDescription}</p>{part && <Link className="cw-text-link" href={contact}>Confirm model fit <ArrowRight size={16} /></Link>}</div>{product.keyFeatures?.length ? <ul className="cw-checks">{product.keyFeatures.map((feature) => <li key={feature}><Check size={17} aria-hidden="true" />{feature}</li>)}</ul> : null}</div> },
-    { id: "specs", label: "Specifications", content: <div className="cw-detail-columns">{groups.length ? groups.map((group) => <section key={group}><h2>{group}</h2><dl className="cw-spec-table">{specs.filter((item) => (item.group || "Product details") === group).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>) : <ul>{product.specs.map((spec) => <li key={spec}>{spec}</li>)}</ul>}</div> },
+    { id: "specs", label: "Specifications", content: <div className="cw-detail-columns">{groups.length ? groups.map((group) => <section key={group}><h2>{group}</h2><dl className="cw-spec-table">{specs.filter((item) => (item.group || "Product details") === group).map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{dualUnit(value)}</dd></div>)}</dl></section>) : <ul>{product.specs.map((spec) => <li key={spec}>{spec}</li>)}</ul>}</div> },
     { id: "box", label: "In the box", content: <><h2>Included items</h2>{product.packageIncludes?.length ? <ul className="cw-checks">{product.packageIncludes.map((item) => <li key={item}><Check size={17} aria-hidden="true" />{item}</li>)}</ul> : <Link className="cw-text-link" href={contact}>Confirm package contents <ArrowRight size={16} /></Link>}</> },
     { id: "ownership", label: "Shipping & support", content: <><div className="cw-detail-columns"><div><h2><Truck size={19} aria-hidden="true" /> Delivery</h2><p>{product.shippingInfo || "Delivery timing is confirmed after order review."}</p></div><div><h2><ShieldCheck size={19} aria-hidden="true" /> Warranty</h2><p>{product.warranty || "Warranty depends on final order terms."}</p></div></div>{product.faq?.map(({ question, answer }) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}<div className="cw-inline-links"><Link className="cw-button" href={contact}>Contact support <MessageSquare size={16} /></Link><Link href="/terms">View terms</Link><Link href="/privacy">Privacy policy</Link></div></> },
   ];

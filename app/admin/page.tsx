@@ -3,7 +3,7 @@ import AdminTimeFilter from "@/components/AdminTimeFilter";
 import { zhOrderStatus, zhPaymentStatus } from "@/lib/adminZh";
 import { parseAdminTimeFilter } from "@/lib/adminTimeFilter";
 import { getAdminDashboardData } from "@/lib/backendStore";
-import { getCommerceSnapshot } from "@/lib/commerceStore";
+import { orderItemLabels } from "@/lib/commerceStore";
 import { durableStoreConfigured } from "@/lib/durableStore";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ function money(value: number) {
 
 export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const timeFilter = parseAdminTimeFilter(await searchParams);
-  const [snapshot, backend] = await Promise.all([getCommerceSnapshot({ from: timeFilter.from, to: timeFilter.to }), getAdminDashboardData({ from: timeFilter.from, to: timeFilter.to })]);
+  const backend = await getAdminDashboardData({ from: timeFilter.from, to: timeFilter.to });
   const stableStore = durableStoreConfigured();
   const trend = backend.traffic.trend.slice(-14);
   const peak = Math.max(1, ...trend.map((row) => row.visitors));
@@ -27,14 +27,14 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         <AdminTimeFilter action="/admin" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="数据统计时间" summary={timeFilter.summary} />
       </div>
       <div className="admin-metrics">
-        <article><span>订单数</span><strong>{snapshot.metrics.orders}</strong><small>客户提交后生成</small></article>
-        <article><span>待付款</span><strong>{snapshot.metrics.pendingPayment}</strong><small>等待支付或人工确认</small></article>
-        <article><span>已确认销售额</span><strong>{money(snapshot.metrics.revenue)}</strong><small>已付款/处理中订单</small></article>
-        <article><span>真实访客</span><strong>{snapshot.metrics.visitors}</strong><small>已过滤机器人与测试流量</small></article>
+        <article><span>订单申请</span><strong>{backend.metrics.orders}</strong><small>客户提交后生成</small></article>
+        <article><span>待确认 / 付款</span><strong>{backend.metrics.pendingPayment}</strong><small>等待支付或人工确认</small></article>
+        <article><span>已确认销售额</span><strong>{money(backend.metrics.revenue)}</strong><small>已确认付款订单</small></article>
+        <article><span>真实访客</span><strong>{backend.metrics.visitors}</strong><small>已过滤机器人与测试流量</small></article>
         <article><span>产品数据</span><strong>{backend.metrics.publishedProducts}/{backend.metrics.products}</strong><small>已发布 / 总数</small></article>
         <article><span>内容数据</span><strong>{backend.metrics.posts}</strong><small>博客与新闻</small></article>
         <article><span>客户线索</span><strong>{backend.metrics.leads}</strong><small>订单 + 访问行为</small></article>
-        <article><span>转化率</span><strong>{backend.metrics.conversionRate}%</strong><small>订单 / 独立访客</small></article>
+        <article><span>下单访客比例</span><strong>{backend.metrics.conversionRate}%</strong><small>可关联下单的访客 / 独立访客</small></article>
       </div>
       <section className="admin-panel admin-operations-overview">
         <div><p className="eyebrow">访客分析</p><h2>真实流量概览</h2><p>按当前时间范围，仅统计通过流量质量规则的访客。</p></div>
@@ -57,7 +57,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
       <section className="admin-panel">
         <div><p className="eyebrow">转化漏斗</p><h2>客户访问路径</h2></div>
         <div className="admin-grid-list">
-          {backend.funnel.map((step) => <article key={step.label}><strong>{step.label}</strong><span>{step.value.toLocaleString()} 人/次</span><small>相对上一步 {step.conversion}%</small></article>)}
+          {backend.funnel.map((step) => <article key={step.label}><strong>{step.label}</strong><span>{step.value.toLocaleString()}</span></article>)}
+          <article><strong>独立询盘（提交数）</strong><span>{backend.metrics.inquiryCount}</span></article>
         </div>
       </section>
       <section className="admin-panel">
@@ -66,8 +67,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
           <table>
             <thead><tr><th>订单号</th><th>日期</th><th>产品</th><th>国家/地区</th><th>金额</th><th>订单状态</th><th>支付状态</th></tr></thead>
             <tbody>
-              {snapshot.recentOrders.length ? snapshot.recentOrders.map((order) => (
-                <tr key={order.id}><td>{order.id}</td><td>{order.createdAt.slice(0, 10)}</td><td>{order.productName} x {order.quantity}</td><td>{order.customer.country}</td><td>{money(order.total)}</td><td>{zhOrderStatus(order.status)}</td><td>{zhPaymentStatus(order.gatewayStatus)}</td></tr>
+              {backend.orders.length ? backend.orders.map((order) => (
+                <tr key={order.id}><td>{order.id}</td><td>{order.createdAt.slice(0, 10)}</td><td>{orderItemLabels(order).join("; ")}</td><td>{order.customer.country}</td><td>{money(order.total)}</td><td>{zhOrderStatus(order.status)}</td><td>{zhPaymentStatus(order.gatewayStatus)}</td></tr>
               )) : <tr><td colSpan={7}>暂无真实订单数据。</td></tr>}
             </tbody>
           </table>

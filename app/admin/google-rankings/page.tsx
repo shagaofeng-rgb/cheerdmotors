@@ -1,7 +1,5 @@
 import AdminShell from "@/components/AdminShell";
-import { googleSearchDateRange, googleSearchConsoleStatus, readGoogleSearchSnapshot, type GoogleSearchRow } from "@/lib/googleSearchConsole";
-import AdminTimeFilter from "@/components/AdminTimeFilter";
-import { parseAdminTimeFilter } from "@/lib/adminTimeFilter";
+import { googleSearchDateRange, googleSearchConsoleStatus, readGoogleSearchActivity, readGoogleSearchSnapshot, type GoogleSearchRow } from "@/lib/googleSearchConsole";
 import { AdminListControls, AdminPagination } from "@/components/AdminListControls";
 import { paginate, parseAdminListQuery } from "@/lib/adminList";
 
@@ -17,6 +15,10 @@ function percent(value: number) {
 
 function position(value: number) {
   return value ? value.toFixed(1) : "-";
+}
+
+function localTime(value?: string) {
+  return value ? new Date(value).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false }) : "暂无";
 }
 
 function hostPath(url: string) {
@@ -59,12 +61,11 @@ function BarList({ rows, labels, action, query }: { rows: GoogleSearchRow[]; lab
 export default async function AdminGoogleRankingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const query = parseAdminListQuery(params, 20);
-  const timeFilter = parseAdminTimeFilter(params, "last_30_days");
-  const snapshot = await readGoogleSearchSnapshot();
+  const [snapshot, [activity, sitemap]] = await Promise.all([readGoogleSearchSnapshot(), readGoogleSearchActivity()]);
   const status = googleSearchConsoleStatus();
   const defaults = googleSearchDateRange();
   const syncState = Array.isArray(params.sync) ? params.sync[0] : params.sync;
-  const message = Array.isArray(params.message) ? params.message[0] : params.message;
+  const lastAttempt = activity.at(-1);
 
   return (
     <AdminShell active="google-rankings">
@@ -72,24 +73,26 @@ export default async function AdminGoogleRankingsPage({ searchParams }: { search
         <p className="eyebrow">Google Search Console</p>
         <h1>谷歌排名数据</h1>
         <p>从 Google Search Console 同步真实自然搜索关键词、页面、点击、展现、CTR 和平均排名。</p>
-        <AdminTimeFilter action="/admin/google-rankings" range={timeFilter.range} start={timeFilter.start} end={timeFilter.end} label="排名查询时间" summary={timeFilter.summary} />
       </div>
       <section className="admin-panel">
         <div><p className="eyebrow">同步端口</p><h2>Search Console 数据同步</h2></div>
         <form className="admin-form-grid" action="/api/admin/google-search" method="post">
-          <input name="startDate" type="date" defaultValue={timeFilter.start || snapshot.startDate || defaults.startDate} />
-          <input name="endDate" type="date" defaultValue={timeFilter.end || snapshot.endDate || defaults.endDate} />
+          <label>查询开始日期<input name="startDate" type="date" defaultValue={snapshot.startDate || defaults.startDate} required /></label>
+          <label>查询结束日期<input name="endDate" type="date" defaultValue={snapshot.endDate || defaults.endDate} required /></label>
           <button type="submit">同步谷歌排名数据</button>
         </form>
         <dl className="admin-config-list">
           <div><dt>站点属性</dt><dd>{status.siteUrl}</dd></div>
           <div><dt>接口状态</dt><dd>{status.configured ? "已配置，可同步 Google Search Console。" : "未配置完整，需要添加 Google 服务账号环境变量。"}</dd></div>
-          <div><dt>上次同步</dt><dd>{snapshot.syncedAt ? snapshot.syncedAt.slice(0, 19).replace("T", " ") : "暂未同步"}</dd></div>
-          <div><dt>数据范围</dt><dd>{snapshot.startDate} 至 {snapshot.endDate}</dd></div>
+          <div><dt>自动同步</dt><dd>每周一 17:00（北京时间）</dd></div>
+          <div><dt>最近自动运行</dt><dd>{localTime(lastAttempt?.at)}{lastAttempt ? ` · ${lastAttempt.reason}` : ""}</dd></div>
+          <div><dt>最后成功读取排名</dt><dd>{localTime(snapshot.syncedAt)}（北京时间）</dd></div>
+          <div><dt>下方排名数据范围</dt><dd>{snapshot.syncedAt ? `${snapshot.startDate} 至 ${snapshot.endDate}（Search Console 日期）` : "尚无已同步数据"}</dd></div>
         </dl>
         {syncState === "ok" ? <p className="admin-login-notice">Google 排名数据同步完成。</p> : null}
-        {syncState === "error" || snapshot.error ? <p className="admin-login-error">{decodeURIComponent(message || snapshot.error || "Google 排名数据同步失败。")}</p> : null}
+        {syncState === "error" || snapshot.error ? <p className="admin-login-error" role="alert">Google 排名数据同步失败，仍显示最后一次成功的数据。</p> : null}
       </section>
+      <section className="admin-panel"><div><h2>Google 地图提交记录</h2><p>仅在地图内容有变化或上次失败时提交。提交成功不等于已抓取或收录。</p></div><div className="admin-table-wrap"><table><thead><tr><th>地图</th><th>最近提交（北京时间）</th><th>结果</th></tr></thead><tbody>{sitemap?.results.length ? sitemap.results.map((item) => <tr key={item.sitemap}><td>{hostPath(item.sitemap)}</td><td>{localTime(item.submittedAt || sitemap.submittedAt)}</td><td>{item.ok ? "Google 已接收" : "提交失败"} · {item.status || "连接失败"}</td></tr>) : <tr><td colSpan={3}>暂无地图提交记录。</td></tr>}</tbody></table></div></section>
       <div className="admin-metrics">
         <article><span>点击</span><strong>{number(snapshot.totals.clicks)}</strong><small>Google 自然搜索</small></article>
         <article><span>展现</span><strong>{number(snapshot.totals.impressions)}</strong><small>搜索结果曝光</small></article>

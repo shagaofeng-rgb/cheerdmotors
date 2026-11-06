@@ -70,11 +70,27 @@ export function channelForEvent(event: AnalyticsEvent): TrafficChannel {
 }
 
 export function classifyTraffic(event: AnalyticsEvent): { quality: TrafficQuality; reason: string } {
-  const evidence = [event.page, event.referrer, event.browser, event.os, String(event.payload?.environment || ""), String(event.payload?.testTraffic || "")].join(" ");
-  if (INTERNAL_PATTERN.test(evidence)) return { quality: "internal_test", reason: "内部、本地、预览或 Collects/Codex 测试流量" };
+  const evidence = [event.page, event.referrer, event.browser, event.os, event.utmSource, event.utmMedium, event.utmCampaign, String(event.payload?.environment || "")].join(" ");
+  if (event.payload?.testTraffic === true || INTERNAL_PATTERN.test(evidence)) return { quality: "internal_test", reason: "内部、本地、预览或 Collects/Codex 测试流量" };
   if (BOT_PATTERN.test(evidence)) return { quality: "bot", reason: "自动化浏览器或搜索爬虫" };
+  if (event.page.startsWith("/admin") || event.visitorId === "admin") return { quality: "excluded", reason: "后台运营操作" };
   if (event.trafficQuality === "excluded") return { quality: "excluded", reason: event.exclusionReason || "已由数据质量规则排除" };
   return { quality: "real", reason: "" };
+}
+
+export function pageViewType(pathname: string) {
+  return /^\/products\/[a-z0-9_-]+\/?$/.test(pathname) ? "product_view" : "page_view";
+}
+
+export function normalizePageView(event: AnalyticsEvent): AnalyticsEvent {
+  if (event.type !== "page_view" && event.type !== "product_view") return event;
+  const path = event.page.split(/[?#]/, 1)[0];
+  const type = pageViewType(path);
+  return { ...event, type, payload: type === "product_view" ? { ...event.payload, productSlug: path.split("/")[2] } : event.payload };
+}
+
+export function isPageView(event: AnalyticsEvent) {
+  return event.type === "page_view" || event.type === "product_view" || event.type === "checkout_start";
 }
 
 export function enrichEvent(event: AnalyticsEvent): EnrichedAnalyticsEvent {
@@ -133,7 +149,7 @@ export function buildVisitorProfiles(events: AnalyticsEvent[]): VisitorProfile[]
     const latest = rows.at(-1)!;
     const sessions = new Set(rows.map((event) => event.sessionId).filter(Boolean));
     const productInterest = [...new Set(rows.map((event) => String(event.payload?.productSlug || event.payload?.product || "")).filter(Boolean))];
-    const hasLead = rows.some((event) => /contact|checkout|order/i.test(event.type));
+    const hasLead = rows.some((event) => event.type === "contact_inquiry" || event.type === "order_created");
     const classification: VisitorProfile["classification"] = hasLead ? "已留资" : sessions.size > 1 ? "回访客" : productInterest.length || rows.some((event) => event.page.includes("/checkout")) ? "高意向" : "新访客";
     const enriched = enrichEvent(latest);
     const identity = identitiesFor(rows);
@@ -142,7 +158,7 @@ export function buildVisitorProfiles(events: AnalyticsEvent[]): VisitorProfile[]
       firstSeen: rows[0].timestamp,
       lastSeen: latest.timestamp,
       visitCount: sessions.size,
-      pageViews: rows.filter((event) => event.type === "page_view").length,
+      pageViews: rows.filter(isPageView).length,
       lastPage: latest.page,
       country: latest.country || "未知",
       city: latest.city || "",
@@ -198,11 +214,13 @@ export function groupCounts(values: string[]) {
 export function trafficTrend(events: AnalyticsEvent[]) {
   const groups = new Map<string, { date: string; visitors: Set<string>; pageViews: number; leads: number }>();
   events.filter(isRealEvent).forEach((event) => {
-    const date = event.timestamp.slice(0, 10);
+    const time = Date.parse(event.timestamp);
+    if (!Number.isFinite(time)) return;
+    const date = new Date(time + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const current = groups.get(date) || { date, visitors: new Set<string>(), pageViews: 0, leads: 0 };
     current.visitors.add(event.visitorId);
-    if (event.type === "page_view") current.pageViews += 1;
-    if (/contact|checkout|order/i.test(event.type)) current.leads += 1;
+    if (isPageView(event)) current.pageViews += 1;
+    if (event.type === "contact_inquiry" || event.type === "order_created") current.leads += 1;
     groups.set(date, current);
   });
   return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date)).map((row) => ({ date: row.date, visitors: row.visitors.size, pageViews: row.pageViews, leads: row.leads }));

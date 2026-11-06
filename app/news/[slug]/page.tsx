@@ -1,7 +1,7 @@
 import { EditorialArticle } from "@/components/EditorialPages";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { findPublishedPost, listPublishedPosts } from "@/lib/backendStore";
+import { findPublishedPost, listPublicPostSummaries } from "@/lib/backendStore";
 import { absoluteUrl, adjacentReading, postPath } from "@/lib/content";
 import { listStorefrontProducts } from "@/lib/storefrontCatalog";
 
@@ -26,7 +26,7 @@ export default async function NewsDetailPage({ params }: { params: Promise<{ slu
   if (!post) notFound();
   const relatedSlugs = new Set(post.relatedProductSlugs || []);
   const [relatedPosts, related] = await Promise.all([
-    listPublishedPosts("news").then((posts) => adjacentReading(post, posts)),
+    listPublicPostSummaries("news").then((posts) => adjacentReading(post, posts)),
     relatedSlugs.size ? listStorefrontProducts().then((products) => products.filter(({ slug: productSlug }) => relatedSlugs.has(productSlug))) : [],
   ]);
   const jsonLd = {

@@ -20,6 +20,13 @@ export async function POST(request: Request) {
   const { response } = await requireAdminApiSession();
   if (response) return response;
   const formData = await request.formData();
-  await writeAdminStore((store) => ({ ...store, settings: { ...store.settings, companyName: text(formData, "companyName", 160), contactEmail: CUSTOMER_NOTIFICATION_EMAIL, adminNotificationEmail: CUSTOMER_NOTIFICATION_EMAIL, whatsapp: text(formData, "whatsapp", 80), address: text(formData, "address", 600), paymentCurrency: text(formData, "paymentCurrency", 12) || "USD", updatedAt: new Date().toISOString() } }));
-  return Response.redirect(new URL("/admin/settings", request.url), 303);
+  const companyName = text(formData, "companyName", 160);
+  if (!companyName) return Response.redirect(new URL("/admin/settings?error=invalid", request.url), 303);
+  try {
+    await writeAdminStore((store) => ({ ...store, settings: { ...store.settings, companyName, contactEmail: CUSTOMER_NOTIFICATION_EMAIL, adminNotificationEmail: CUSTOMER_NOTIFICATION_EMAIL, whatsapp: text(formData, "whatsapp", 80), address: text(formData, "address", 600), updatedAt: new Date().toISOString() } }));
+    return Response.redirect(new URL("/admin/settings?saved=1", request.url), 303);
+  } catch {
+    console.error("admin_settings_write_unavailable");
+    return Response.redirect(new URL("/admin/settings?error=save", request.url), 303);
+  }
 }

@@ -40,6 +40,7 @@ export function zhEventType(type: string) {
     product_view: "产品详情访问",
     commerce_click: "商业按钮点击",
     checkout_start: "进入结账",
+    add_to_cart: "加入购物袋",
     order_created: "创建订单",
     contact_inquiry: "询盘提交",
     form_submit: "表单提交",

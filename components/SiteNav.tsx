@@ -3,16 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Minus, Search, ShoppingBag, X } from "lucide-react";
-import { useEffect, useState } from "react";
-
-type CartItem = {
-  productSlug: string;
-  productName: string;
-  variantId?: string;
-  variantLabel?: string;
-  quantity: number;
-  price: number;
-};
+import { useEffect, useRef, useState } from "react";
+import { CART_STORAGE_KEY, MAX_CHECKOUT_LINES, checkoutHref, checkoutMoney, readCartItems, type CartItem } from "@/lib/checkout";
 
 const navigation = [
   { href: "/electric-dirt-bikes", label: "E-Motorcycle" },
@@ -23,19 +15,6 @@ const navigation = [
   { href: "/blog", label: "Guides" },
 ];
 
-function readCart() {
-  try {
-    const value = JSON.parse(window.localStorage.getItem("cheerdmoto_cart") || "[]");
-    return Array.isArray(value) ? (value as CartItem[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function formatPrice(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-}
-
 export default function SiteNav({ inner = false, active }: { inner?: boolean; active?: string } = {}) {
   const pathname = usePathname();
   const links = inner ? [
@@ -45,9 +24,24 @@ export default function SiteNav({ inner = false, active }: { inner?: boolean; ac
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const cartDialog = useRef<HTMLDialogElement>(null);
+  const cartTrigger = useRef<HTMLElement | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  function openCart() {
+    cartTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setMenuOpen(false);
+    setCartOpen(true);
+  }
+
+  function closeCart() {
+    cartDialog.current?.close();
+    setCartOpen(false);
+    cartTrigger.current?.focus();
+  }
 
   useEffect(() => {
-    const syncCart = () => setCart(readCart());
+    const syncCart = () => setCart(readCartItems());
     syncCart();
     window.addEventListener("storage", syncCart);
     window.addEventListener("cheerdmoto:add_to_cart", syncCart);
@@ -59,16 +53,21 @@ export default function SiteNav({ inner = false, active }: { inner?: boolean; ac
 
   useEffect(() => {
     if (!inner) return;
-    const open = () => setCartOpen(true);
-    window.addEventListener("cheerdmoto:open_cart", open);
-    return () => window.removeEventListener("cheerdmoto:open_cart", open);
+    window.addEventListener("cheerdmoto:open_cart", openCart);
+    return () => window.removeEventListener("cheerdmoto:open_cart", openCart);
   }, [inner]);
+
+  useEffect(() => {
+    if (cartOpen && cartDialog.current && !cartDialog.current.open) {
+      cartDialog.current.showModal();
+      closeButton.current?.focus();
+    }
+  }, [cartOpen]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMenuOpen(false);
-        setCartOpen(false);
       }
     };
     window.addEventListener("keydown", closeOnEscape);
@@ -80,8 +79,10 @@ export default function SiteNav({ inner = false, active }: { inner?: boolean; ac
 
   function removeItem(index: number) {
     const next = cart.filter((_, itemIndex) => itemIndex !== index);
-    window.localStorage.setItem("cheerdmoto_cart", JSON.stringify(next));
+    try { window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(next)); }
+    catch { return; }
     setCart(next);
+    closeButton.current?.focus();
   }
 
   return (
@@ -94,7 +95,7 @@ export default function SiteNav({ inner = false, active }: { inner?: boolean; ac
       </nav>
       <div className="nav-actions" aria-label="Store actions">
         <Link aria-label="Search" href="/search"><Search size={18} /></Link>
-        <button type="button" className="cart-trigger" aria-label={`Open cart, ${itemCount} item${itemCount === 1 ? "" : "s"}`} onClick={() => setCartOpen(true)}>
+        <button type="button" className="cart-trigger" aria-label={`Open cart, ${itemCount} item${itemCount === 1 ? "" : "s"}`} aria-haspopup="dialog" onClick={openCart}>
           <ShoppingBag size={18} />
           {itemCount ? <span>{itemCount}</span> : null}
         </button>
@@ -111,19 +112,26 @@ export default function SiteNav({ inner = false, active }: { inner?: boolean; ac
       ) : null}
 
       {cartOpen ? (
-        <div className="cart-layer" role="dialog" aria-modal="true" aria-label="Shopping cart" onMouseDown={() => setCartOpen(false)}>
-          <aside className="cart-panel" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="cart-panel-head"><div><span>Your selection</span><strong>Cart</strong></div><button type="button" onClick={() => setCartOpen(false)} aria-label="Close cart"><X size={20} /></button></div>
+        <dialog ref={cartDialog} className="cart-layer" aria-label="Shopping cart" onCancel={(event) => { event.preventDefault(); closeCart(); }} onClick={(event) => { if (event.target === event.currentTarget) closeCart(); }} onKeyDown={(event) => {
+          if (event.key !== "Tab") return;
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]");
+          const first = controls[0];
+          const last = controls[controls.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+          if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+        }}>
+          <aside className="cart-panel">
+            <div className="cart-panel-head"><div><span>Your selection</span><strong>Cart</strong></div><button ref={closeButton} type="button" onClick={closeCart} aria-label="Close cart"><X size={20} /></button></div>
             {cart.length ? <div className="cart-items">{cart.map((item, index) => (
               <article key={`${item.productSlug}-${item.variantId}-${index}`}>
                 <div><strong>{item.productName}</strong><span>{item.variantLabel || "Standard"} · Qty {item.quantity}</span></div>
-                <div><b>{formatPrice(item.price * item.quantity)}</b><button type="button" onClick={() => removeItem(index)} aria-label={`Remove ${item.productName}`}><Minus size={15} /></button></div>
+                <div><b>{checkoutMoney(item.price * item.quantity)}</b><button type="button" onClick={() => removeItem(index)} aria-label={`Remove ${item.productName}`}><Minus size={15} /></button></div>
               </article>
             ))}</div> : <div className="cart-empty"><strong>Your cart is empty.</strong><span>Add a product from its detail page to keep it here.</span></div>}
-            {cart.length ? <div className="cart-total"><span>Estimated product total</span><strong>{formatPrice(total)}</strong></div> : null}
-            <Link className="button primary" href={cart.length ? `/checkout?productSlug=${encodeURIComponent(cart[0].productSlug)}&quantity=${cart[0].quantity}${cart[0].variantId ? `&variantId=${encodeURIComponent(cart[0].variantId)}` : ""}` : "/electric-dirt-bikes"} onClick={() => setCartOpen(false)}>{cart.length ? "Continue to checkout" : "Browse products"}</Link>
+            {cart.length ? <div className="cart-total"><span>Estimated product subtotal</span><strong>{checkoutMoney(total)}</strong></div> : null}
+            {cart.length > MAX_CHECKOUT_LINES ? <p role="status">Reduce your bag to {MAX_CHECKOUT_LINES} lines before checkout.</p> : <Link className="button primary" href={cart.length ? checkoutHref(cart) : "/electric-dirt-bikes"} onClick={closeCart}>{cart.length ? "Continue to checkout" : "Browse products"}</Link>}
           </aside>
-        </div>
+        </dialog>
       ) : null}
     </header>
   );

@@ -30,7 +30,9 @@ function dateInputValue(date: Date) {
 function parseDateParts(value: string | undefined) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
   if (!match) return null;
-  return { year: Number(match[1]), month: Number(match[2]) - 1, day: Number(match[3]) };
+  const parts = { year: Number(match[1]), month: Number(match[2]) - 1, day: Number(match[3]) };
+  const date = new Date(Date.UTC(parts.year, parts.month, parts.day));
+  return date.getUTCFullYear() === parts.year && date.getUTCMonth() === parts.month && date.getUTCDate() === parts.day ? parts : null;
 }
 
 function startOfShanghaiDate(value: string | undefined, fallback: Date) {
@@ -74,9 +76,15 @@ export function parseAdminTimeFilter(searchParams: Record<string, string | strin
   if (range === "custom") {
     const startParam = Array.isArray(searchParams.start) ? searchParams.start[0] : searchParams.start;
     const endParam = Array.isArray(searchParams.end) ? searchParams.end[0] : searchParams.end;
-    from = startOfShanghaiDate(startParam, from);
-    to = endOfShanghaiDate(endParam, to);
-    if (from > to) [from, to] = [to, from];
+    const start = startOfShanghaiDate(startParam, from);
+    const end = endOfShanghaiDate(endParam, to);
+    if (start > end) {
+      from = toUtcFromShanghai(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() + 1);
+      to = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+    } else {
+      from = start;
+      to = end;
+    }
   }
   const start = range === "all" ? "" : dateInputValue(from);
   const end = range === "all" ? "" : dateInputValue(to);

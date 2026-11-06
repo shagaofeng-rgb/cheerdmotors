@@ -42,12 +42,14 @@ export default function AnalyticsTracker() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
+    if (pathname.startsWith("/admin") || searchParams.has("cmd_sco") || (pathname === "/checkout" && searchParams.has("orderId"))) return;
     const page = `${pathname}${searchParams.size ? `?${searchParams.toString()}` : ""}`;
-    void fetch("/api/analytics/track", {
+    function track(type: string, payload: Record<string, unknown> = {}) {
+      try { void fetch("/api/analytics/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        type: pathname.includes("electric") || pathname.includes("accessories") ? "product_view" : "page_view",
+        type,
         visitorId: getVisitorId(),
         sessionId: getSessionId(),
         page,
@@ -58,10 +60,18 @@ export default function AnalyticsTracker() {
         os: navigator.platform,
         landingPage: sessionLandingPage(),
         environment: window.location.hostname,
-        payload: {},
+        payload,
       }),
       keepalive: true,
-    }).catch(() => undefined);
+      }).catch(() => undefined); }
+      catch { /* Analytics must not interrupt browsing when storage is blocked. */ }
+    }
+    track("page_view");
+    const added = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail) track("add_to_cart", { quantity: event.detail.quantity });
+    };
+    window.addEventListener("cheerdmoto:add_to_cart", added);
+    return () => window.removeEventListener("cheerdmoto:add_to_cart", added);
   }, [pathname, searchParams]);
 
   return null;

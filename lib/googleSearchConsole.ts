@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { appendStoreLine, readStoreLines, readStoreObject, writeStoreObject } from "@/lib/durableStore";
+import { allowStoreRequest, appendStoreLine, readStoreLines, readStoreObject, writeStoreObject } from "@/lib/durableStore";
+import { editorialSitemap, storefrontSitemap } from "@/lib/sitemaps";
 
 const GSC_STORE_FILE = "google-search-console.json";
 const GSC_SYNC_LOG_FILE = "google-search-sync-log.jsonl";
@@ -9,7 +10,6 @@ const GSC_SITEMAP_STORE_FILE = "google-search-sitemap-submission.json";
 const GOOGLE_SYNC_MINIMUM_INTERVAL_MS = (6 * 24 + 23) * 60 * 60 * 1000;
 const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
-const SITEMAP_VERSION = "2026-09-07";
 
 export type GoogleSearchRow = {
   keys: string[];
@@ -76,7 +76,8 @@ function defaultDateWindow() {
 }
 
 function normalizeDate(value: string | null, fallback: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value || "") ? String(value) : fallback;
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value))) return fallback;
+  return new Date(value).toISOString().slice(0, 10) === value ? value : fallback;
 }
 
 export function googleSearchDateRange(formData?: FormData) {
@@ -102,6 +103,7 @@ async function getGoogleAccessToken() {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
     cache: "no-store",
+    signal: AbortSignal.timeout(7_000),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.access_token) throw new Error(String(payload.error_description || payload.error || `Google token request failed: ${response.status}`));
@@ -116,6 +118,7 @@ async function querySearchAnalytics(accessToken: string, dimensions: string[], s
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ startDate, endDate, dimensions, rowLimit, type: "web", dataState: "final" }),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   const payload = (await response.json().catch(() => ({}))) as SearchAnalyticsResponse & { error?: { message?: string } };
   if (!response.ok) throw new Error(payload.error?.message || `Google Search Console request failed: ${response.status}`);
@@ -164,9 +167,7 @@ export async function readGoogleSearchSnapshot() {
 export async function syncGoogleSearchConsole(formData?: FormData) {
   const status = googleSearchConsoleStatus();
   if (!status.configured) {
-    const snapshot = emptySnapshot("Google Search Console 环境变量未配置完整。");
-    await writeStoreObject(GSC_STORE_FILE, snapshot);
-    return snapshot;
+    throw new Error("Google Search Console 环境变量未配置完整。");
   }
   const { startDate, endDate } = googleSearchDateRange(formData);
   const accessToken = await getGoogleAccessToken();
@@ -205,13 +206,18 @@ type GoogleSearchSyncLog = {
   startDate?: string;
   endDate?: string;
   rowCount?: number;
+  source?: "scheduled" | "manual";
 };
 
 type GoogleSitemapSubmission = {
   version: string;
   submittedAt: string;
-  results: Array<{ sitemap: string; ok: boolean; status: number; error?: string }>;
+  results: Array<{ sitemap: string; ok: boolean; status: number; error?: string; fingerprint?: string; submittedAt?: string }>;
 };
+
+export function readGoogleSearchActivity() {
+  return Promise.all([readStoreLines<GoogleSearchSyncLog>(GSC_SYNC_LOG_FILE, 15), readStoreObject<GoogleSitemapSubmission>(GSC_SITEMAP_STORE_FILE)]);
+}
 
 function sitemapUrls() {
   const site = (process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://cheerdmotors.com").replace(/\/$/, "");
@@ -224,51 +230,54 @@ async function submitGoogleSitemap(accessToken: string, sitemap: string) {
     method: "PUT",
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(7_000),
   });
   if (response.ok) return { sitemap, ok: true, status: response.status };
-  const body = await response.json().catch(() => ({})) as { error?: { message?: string } };
-  return { sitemap, ok: false, status: response.status, error: body.error?.message || `Google sitemap submission failed: ${response.status}` };
+  return { sitemap, ok: false, status: response.status, error: `Google HTTP ${response.status}` };
 }
 
 export async function ensureGoogleSitemapsSubmitted() {
-  const stored = await readStoreObject<GoogleSitemapSubmission>(GSC_SITEMAP_STORE_FILE);
-  if (stored?.version === SITEMAP_VERSION && stored.results.every((result) => result.ok)) return { ...stored, skipped: true };
+  const [stored, main, news, blog] = await Promise.all([readStoreObject<GoogleSitemapSubmission>(GSC_SITEMAP_STORE_FILE, true), storefrontSitemap(), editorialSitemap("news"), editorialSitemap("blog")]);
+  const maps = sitemapUrls().map((sitemap, i) => {
+    const entries = [main, news, blog][i];
+    if (!entries.length) throw new Error("An empty sitemap was not submitted.");
+    const fingerprint = crypto.createHash("sha256").update(JSON.stringify([...entries].sort((a, b) => a.url.localeCompare(b.url)))).digest("hex");
+    const previous = stored?.results.find((result) => result.sitemap === sitemap && result.ok && result.fingerprint === fingerprint);
+    return { sitemap, fingerprint, previous };
+  });
+  if (stored && maps.every((map) => map.previous)) return { ...stored, skipped: true };
   const accessToken = await getGoogleAccessToken();
-  const results = await Promise.all(sitemapUrls().map((sitemap) => submitGoogleSitemap(accessToken, sitemap)));
-  const submission: GoogleSitemapSubmission = { version: SITEMAP_VERSION, submittedAt: new Date().toISOString(), results };
+  const submittedAt = new Date().toISOString();
+  const results = await Promise.all(maps.map(async ({ sitemap, fingerprint, previous }) => {
+    if (previous) return previous;
+    try { return { ...(await submitGoogleSitemap(accessToken, sitemap)), submittedAt, fingerprint }; }
+    catch { return { sitemap, ok: false, status: 0, error: "Google sitemap request timed out or could not connect.", submittedAt, fingerprint }; }
+  }));
+  const submission: GoogleSitemapSubmission = { version: "content-fingerprints-v1", submittedAt, results };
   await writeStoreObject(GSC_SITEMAP_STORE_FILE, submission);
   return { ...submission, skipped: false };
 }
 
 export async function runScheduledGoogleSearchSync() {
   const at = new Date().toISOString();
-  const logs = await readStoreLines<GoogleSearchSyncLog>(GSC_SYNC_LOG_FILE);
-  const previous = logs.filter((entry) => entry.ok && entry.action === "synced").sort((a, b) => b.at.localeCompare(a.at))[0];
+  const logs = await readStoreLines<GoogleSearchSyncLog>(GSC_SYNC_LOG_FILE, 35);
+  const previous = logs.filter((entry) => entry.ok && entry.action === "synced" && entry.source !== "manual").sort((a, b) => b.at.localeCompare(a.at))[0];
   if (previous && Date.parse(at) - Date.parse(previous.at) < GOOGLE_SYNC_MINIMUM_INTERVAL_MS) {
     const result = { ok: true, action: "skipped" as const, at, reason: "Last successful Google Search Console sync is less than one week old." };
     await appendStoreLine(GSC_SYNC_LOG_FILE, result);
     return result;
   }
-  try {
-    const sitemapSubmission = await ensureGoogleSitemapsSubmitted();
-    const sitemapFailures = sitemapSubmission.results.filter((result) => !result.ok);
-    if (sitemapFailures.length) {
-      const result = { ok: false, action: "failed" as const, at, reason: `Google sitemap submission failed: ${sitemapFailures.map((item) => item.error || item.status).join("; ")}` };
-      await appendStoreLine(GSC_SYNC_LOG_FILE, result);
-      return result;
-    }
-    const snapshot = await syncGoogleSearchConsole();
-    if (snapshot.error) {
-      const result = { ok: false, action: "failed" as const, at, reason: snapshot.error };
-      await appendStoreLine(GSC_SYNC_LOG_FILE, result);
-      return result;
-    }
-    const result = { ok: true, action: "synced" as const, at, reason: sitemapSubmission.skipped ? "Google Search Console data synchronized." : "Google Search Console data synchronized and XML sitemaps submitted.", startDate: snapshot.startDate, endDate: snapshot.endDate, rowCount: snapshot.queryPages.length };
-    await appendStoreLine(GSC_SYNC_LOG_FILE, result);
-    return result;
-  } catch (error) {
-    const result = { ok: false, action: "failed" as const, at, reason: error instanceof Error ? error.message : "Google Search Console sync failed." };
-    await appendStoreLine(GSC_SYNC_LOG_FILE, result);
-    return result;
+  if (!await allowStoreRequest("google-search-cron", 1, 15 * 60)) {
+    return { ok: true, action: "skipped" as const, at, reason: "A recent scheduled run holds the lock." };
   }
+  const [ranking, sitemap] = await Promise.allSettled([syncGoogleSearchConsole(), ensureGoogleSitemapsSubmitted()]);
+  const snapshot = ranking.status === "fulfilled" ? ranking.value : null;
+  const submission = sitemap.status === "fulfilled" ? sitemap.value : null;
+  const sitemapOk = Boolean(submission?.results.every((result) => result.ok));
+  const ok = Boolean(snapshot && sitemapOk);
+  const reason = [snapshot ? "Search Console data synchronized" : "Search Console data sync failed", submission?.skipped ? "XML sitemaps unchanged" : sitemapOk ? "XML sitemaps submitted" : "XML sitemap submission failed"].join("; ");
+  const result: GoogleSearchSyncLog = { ok, action: ok ? "synced" : "failed", at, reason, source: "scheduled", startDate: snapshot?.startDate, endDate: snapshot?.endDate, rowCount: snapshot?.queryPages.length };
+  if (!ok) console.error("google_search_scheduled_sync_failed", { ranking: ranking.status, sitemap: sitemap.status, sitemapStatuses: submission?.results.map((item) => item.status) });
+  await appendStoreLine(GSC_SYNC_LOG_FILE, result);
+  return result;
 }

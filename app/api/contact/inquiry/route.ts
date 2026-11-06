@@ -1,33 +1,42 @@
-import { appendAnalyticsEvent } from "@/lib/commerceStore";
-import { notifyInquiry, type InquiryNotificationPayload } from "@/lib/notifications";
-import { hashIp, maskedIp } from "@/lib/trafficAnalytics";
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { notifyCustomerSubmission } from "@/lib/notifications";
+import { customerRequestFailure, CustomerRequestError, field, limitCustomerRequest, readCustomerRequest, requestKey, validEmail } from "@/lib/customerRequests";
+import { inquiryMessage, saveInquiry } from "@/lib/inquiries";
+import { hashIp } from "@/lib/trafficAnalytics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function str(value: unknown, limit = 500) {
-  return String(value || "").trim().slice(0, limit);
-}
-
-function validEmail(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
 export async function POST(request: Request) {
-  const contentType = request.headers.get("content-type") || "";
-  const payload = contentType.includes("application/json")
-    ? await request.json().catch(() => ({}))
-    : Object.fromEntries((await request.formData()).entries());
-  const now = new Date().toISOString();
-  const inquiry: InquiryNotificationPayload = { name: str(payload.name), email: str(payload.email), phone: str(payload.phone), company: str(payload.company), country: str(payload.country), product: str(payload.product), message: str(payload.message, 1000), page: str(payload.page) || "/contact", createdAt: now };
-  if (!inquiry.name || !inquiry.message || !validEmail(inquiry.email)) return Response.json({ ok: false, message: "Name, valid email and message are required." }, { status: 400 });
-  const ip = (request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "").split(",")[0].trim();
+  const isForm = request.headers.get("content-type")?.includes("application/x-www-form-urlencoded");
   try {
-    await appendAnalyticsEvent({ id: `${Date.now()}-contact-inquiry`, type: "contact_inquiry", visitorId: str(payload.visitorId) || `contact-${hashIp(inquiry.email)}`, sessionId: str(payload.sessionId) || `contact-${Date.now()}`, page: inquiry.page, pageTitle: "Contact Inquiry", referrer: str(payload.referrer), country: inquiry.country, city: "", device: str(payload.device) || "Unknown", browser: str(payload.browser) || "Contact Form", os: str(payload.os) || "Unknown", timestamp: now, payload: inquiry, ipHash: hashIp(ip), maskedIp: maskedIp(ip) });
-  } catch {
-    // Email delivery remains available if non-critical analytics storage is temporarily unavailable.
+    const payload = await readCustomerRequest(request);
+    if (field(payload.website)) throw new CustomerRequestError("Invalid submission.");
+    const name = field(payload.name, 120);
+    const email = field(payload.email, 180).toLowerCase();
+    const message = field(payload.message, 2000);
+    if (!name || !message || !validEmail(email)) throw new CustomerRequestError("Name, valid email and message are required.");
+    const idempotencyKey = requestKey(payload.idempotencyKey || (isForm ? randomUUID() : ""));
+    await limitCustomerRequest(request, "inquiry", 12);
+    const inquiry = await saveInquiry({ name, email, message, phone: field(payload.phone, 80), company: field(payload.company, 120), country: field(payload.country, 100), product: field(payload.product, 180), topic: field(payload.topic, 40), units: field(payload.units, 24), deliveryTiming: field(payload.deliveryTiming, 120), page: "/contact", createdAt: new Date().toISOString() }, idempotencyKey, {
+      visitorId: field(payload.visitorId, 160) || `contact-${hashIp(email)}`,
+      sessionId: field(payload.sessionId, 160) || `contact-${idempotencyKey}`,
+      referrer: field(payload.referrer, 240),
+      device: field(payload.device, 40) || "Unknown",
+      browser: field(request.headers.get("user-agent"), 260) || "Contact Form",
+      os: field(payload.os, 80) || "Unknown",
+    });
+    const notification = await notifyCustomerSubmission("inquiry", inquiry.id, { ...inquiry.data, message: inquiryMessage(inquiry.data) });
+    if (isForm) {
+      const response = NextResponse.redirect(new URL(`/contact?sent=${encodeURIComponent(inquiry.id)}`, request.url), 303);
+      response.cookies.set("cowin_inquiry_receipt", inquiry.id, { httpOnly: true, secure: process.env.VERCEL === "1", sameSite: "lax", path: "/contact", maxAge: 60 * 5 });
+      return response;
+    }
+    return Response.json({ ok: true, reference: inquiry.id, notification }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const response = customerRequestFailure(error, "inquiry");
+    if (isForm) return Response.redirect(new URL(`/contact?error=${response.status === 400 ? "invalid" : "save"}`, request.url), 303);
+    return response;
   }
-  const notification = await notifyInquiry(inquiry);
-  if (!contentType.includes("application/json")) return Response.redirect(new URL("/contact?sent=1", request.url), 303);
-  return Response.json({ ok: true, notification: notification.ok ? "sent" : "saved" });
 }

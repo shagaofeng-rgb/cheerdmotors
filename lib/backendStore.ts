@@ -1,11 +1,14 @@
 import path from "node:path";
-import { readStoreObject, writeStoreObject } from "@/lib/durableStore";
+import { readStoreObject, updateStoreObject } from "@/lib/durableStore";
+import { cache } from "react";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { products, productSlugs, type ProductSlug } from "@/lib/site";
-import { readAnalyticsEvents, readStoreOrders, type AnalyticsEvent, type StoreOrder } from "@/lib/commerceStore";
-import { buildVisitorProfiles, channelForEvent, enrichEvent, groupCounts, isRealEvent, trafficTrend } from "@/lib/trafficAnalytics";
+import { isPaidOrder, orderItemLabels, readAnalyticsEvents, readStoreOrders, type AnalyticsEvent, type StoreOrder } from "@/lib/commerceStore";
+import { buildVisitorProfiles, channelForEvent, enrichEvent, groupCounts, isPageView, isRealEvent, trafficTrend } from "@/lib/trafficAnalytics";
 import { decodeHtmlEntities } from "@/lib/text";
 import { rebrandLegacyText } from "@/lib/brand";
 import { CUSTOMER_NOTIFICATION_EMAIL } from "@/lib/notifications";
+import { PUBLIC_ARTICLE_INDEX_TAG, PUBLIC_CATALOG_TAG } from "@/lib/publicCache";
 
 const STORE_FILE = "admin-store.json";
 
@@ -161,13 +164,14 @@ function slugify(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-export async function readAdminStore() {
-  const stored = await readStoreObject<AdminStore>(STORE_FILE);
-  if (stored) return normalizeAdminStoreBranding(stored);
-  const seeded = createSeedStore();
-  await writeStoreObject(STORE_FILE, seeded);
-  return seeded;
-}
+const rawAdminStore = cache(async function rawAdminStore(fresh = false) {
+  const stored = await readStoreObject<AdminStore>(STORE_FILE, fresh);
+  if (stored) return stored;
+  if (process.env.VERCEL_ENV === "production") throw new Error("Managed content store is unavailable");
+  return createSeedStore();
+});
+
+export const readAdminStore = cache(async () => normalizeAdminStoreBranding(await rawAdminStore(true)));
 
 function normalizeAdminStoreBranding(store: AdminStore): AdminStore {
   const brand = (value: string) => rebrandLegacyText(value || "");
@@ -209,8 +213,12 @@ function normalizeAdminStoreBranding(store: AdminStore): AdminStore {
 }
 
 export async function writeAdminStore(updater: (store: AdminStore) => AdminStore) {
-  const next = updater(await readAdminStore());
-  await writeStoreObject(STORE_FILE, next);
+  const next = await updateStoreObject(STORE_FILE, () => {
+    if (process.env.VERCEL_ENV === "production") throw new Error("Managed content store is unavailable");
+    return createSeedStore();
+  }, (store) => updater(normalizeAdminStoreBranding(store)));
+  revalidateTag(PUBLIC_ARTICLE_INDEX_TAG, { expire: 0 });
+  revalidateTag(PUBLIC_CATALOG_TAG, { expire: 0 });
   return next;
 }
 
@@ -227,18 +235,32 @@ export async function listAdminMedia() {
 }
 
 export async function listAdminPosts(type?: ContentType) {
-  const posts = (await readAdminStore()).posts;
-  return posts.map(normalizeContentPost).filter((post) => !type || post.type === type).sort((a, b) => b.publishDate.localeCompare(a.publishDate));
+  const posts = (await rawAdminStore(true)).posts;
+  return posts.filter((post) => !type || post.type === type).map(normalizeContentPost).sort((a, b) => b.publishDate.localeCompare(a.publishDate));
 }
 
-export async function listPublishedPosts(type?: ContentType) {
-  return (await listAdminPosts(type)).filter((post) => post.status === "published");
-}
+export const listPublishedPosts = cache(async function listPublishedPosts(type?: ContentType) {
+  const posts = (await rawAdminStore(true)).posts;
+  return posts.filter((post) => post.status === "published" && (!type || post.type === type)).map(normalizeContentPost).sort((a, b) => b.publishDate.localeCompare(a.publishDate));
+});
 
-export async function findPublishedPost(type: ContentType, slug: string) {
-  const post = (await readAdminStore()).posts.find((item) => item.type === type && item.slug === slug && item.status === "published");
+export const findPublishedPost = cache(async function findPublishedPost(type: ContentType, slug: string) {
+  const post = (await rawAdminStore(true)).posts.find((item) => item.type === type && item.slug === slug && item.status === "published");
   return post ? normalizeContentPost(post) : null;
-}
+});
+
+// Archive cards and sitemap entries do not need article bodies or CMS-only fields.
+export type PublicPostSummary = Pick<ContentPost, "id" | "type" | "slug" | "title" | "excerpt" | "coverImage" | "imageAlt" | "category" | "publishDate" | "updatedAt" | "tags" | "source" | "sourceName" | "seoTitle" | "relatedProductSlugs">;
+
+const cachedArticleSummaries = unstable_cache(async (type: ContentType) => {
+  const posts = (await rawAdminStore(true)).posts;
+  return posts.filter((post) => post.type === type && post.status === "published").map((row): PublicPostSummary => {
+    const { id, slug, title, excerpt, coverImage, imageAlt, category, publishDate, updatedAt, tags, source, sourceName, seoTitle, relatedProductSlugs } = normalizeContentPost({ ...row, content: "" });
+    return { id, type, slug, title, excerpt, coverImage, imageAlt, category, publishDate, updatedAt, tags, source, sourceName, seoTitle, relatedProductSlugs };
+  }).sort((a, b) => b.publishDate.localeCompare(a.publishDate));
+}, ["cowin-public-article-index-v1"], { tags: [PUBLIC_ARTICLE_INDEX_TAG], revalidate: 120 });
+
+export const listPublicPostSummaries = cache(cachedArticleSummaries);
 
 const KNOWN_BROKEN_COVERS = new Set([
   "https://www.electrive.com/media/2026/07/audi-a2-etron-erlkonig-2026-electrive-400x307.png",
@@ -290,10 +312,10 @@ export async function getAdminDashboardData(filter?: { from?: Date; to?: Date })
   const filteredOrders = orders.filter((order) => isInsideRange(order.createdAt, filter));
   const scopedEvents = events.filter((event) => isInsideRange(event.timestamp, filter));
   const filteredEvents = scopedEvents.filter(isRealEvent);
-  const leads = buildCustomerLeads(filteredOrders, filteredEvents);
-  const paidOrders = filteredOrders.filter((order) => ["paid", "processing", "shipped", "delivered", "completed"].includes(order.status));
+  const leads = buildCustomerLeads(filteredOrders, scopedEvents);
+  const paidOrders = filteredOrders.filter(isPaidOrder);
   const productViews = filteredEvents.filter((event) => event.type === "product_view").length;
-  const checkoutEvents = filteredEvents.filter((event) => /checkout|order|contact|commerce_click/i.test(event.type)).length;
+  const checkoutEvents = filteredEvents.filter((event) => event.type === "checkout_start").length;
   return {
     store,
     metrics: {
@@ -301,21 +323,31 @@ export async function getAdminDashboardData(filter?: { from?: Date; to?: Date })
       publishedProducts: store.products.filter((product) => product.status === "published").length,
       posts: store.posts.length,
       orders: filteredOrders.length,
+      pendingPayment: filteredOrders.filter((order) => order.status === "pending_payment").length,
       paidOrders: paidOrders.length,
       leads: leads.length,
       revenue: paidOrders.reduce((sum, order) => sum + order.total, 0),
-      visitors: new Set(filteredEvents.map((event) => event.visitorId)).size,
-      pageViews: filteredEvents.filter((event) => event.type === "page_view").length,
+      visitors: new Set(filteredEvents.filter(isPageView).map((event) => event.visitorId)).size,
+      pageViews: filteredEvents.filter(isPageView).length,
       productViews,
       checkoutEvents,
-      conversionRate: filteredEvents.length ? Math.round((filteredOrders.length / Math.max(1, new Set(filteredEvents.map((event) => event.visitorId)).size)) * 1000) / 10 : 0,
+      inquiryCount: scopedEvents.filter((event) => event.type === "contact_inquiry" && (event.id.startsWith("IN-") || isRealEvent(event))).length,
+      conversionRate: (() => {
+        const visitors = new Set(filteredEvents.filter(isPageView).map((event) => event.visitorId));
+        const orders = new Set(filteredEvents.filter((event) => event.type === "order_created" && visitors.has(event.visitorId)).map((event) => event.visitorId));
+        return visitors.size ? Math.round(orders.size / visitors.size * 1000) / 10 : 0;
+      })(),
     },
     orders: filteredOrders.slice(-12).reverse(),
     events: filteredEvents.slice(-24).reverse(),
+    syncState: { orders: filteredOrders.length, events: filteredEvents.length, excludedEvents: scopedEvents.length - filteredEvents.length, leads: leads.length,
+      latestOrder: filteredOrders.map((order) => order.updatedAt || order.createdAt).sort().at(-1) || "",
+      latestEvent: filteredEvents.at(-1)?.timestamp || "",
+      latestLead: leads[0]?.lastActiveTime || "" },
     allEvents: scopedEvents,
     leads,
     funnel: buildFunnel(filteredEvents, filteredOrders),
-    popularProducts: countBy([...filteredOrders.map((order) => order.productName), ...filteredEvents.map((event) => String(event.payload?.productSlug || event.payload?.product || "")).filter(Boolean)]),
+    popularProducts: countBy([...filteredOrders.flatMap((order) => order.items?.map((item) => item.productName) || [order.productName]), ...filteredEvents.map((event) => String(event.payload?.productSlug || event.payload?.product || "")).filter(Boolean)]),
     trafficSources: groupCounts(filteredEvents.map((event) => channelForEvent(event))),
     countries: groupCounts([...filteredOrders.map((order) => order.customer.country), ...filteredEvents.map((event) => event.country || "未知")]),
     traffic: {
@@ -337,17 +369,16 @@ export function buildCustomerLeads(orders: StoreOrder[], events: AnalyticsEvent[
     country: order.customer.country,
     company: order.customer.company,
     source: "checkout",
-    status: order.status === "pending_payment" ? ("Payment Pending" as const) : order.status === "paid" ? ("Paid" as const) : ("Order Created" as const),
-    interestedProducts: [order.productName],
-    cartItems: [`${order.productName} x ${order.quantity}`],
+    status: order.status === "pending_payment" ? ("Payment Pending" as const) : isPaidOrder(order) ? ("Paid" as const) : ("Order Created" as const),
+    interestedProducts: order.items?.map((item) => item.productName) || [order.productName],
+    cartItems: orderItemLabels(order),
     lastActiveTime: order.updatedAt || order.createdAt,
     trafficSource: "网站结账",
     notes: order.customer.message || order.logisticsStatus,
     visitorIds: [],
   }));
   const eventLeads = events
-    .filter((event) => /checkout|commerce_click|contact/i.test(event.type))
-    .slice(-50)
+    .filter((event) => event.type === "contact_inquiry" ? event.id.startsWith("IN-") || isRealEvent(event) : (event.type === "checkout_start" || event.type === "begin_checkout") && isRealEvent(event))
     .reverse()
     .map((event) => {
       const payload = event.payload || {};
@@ -400,17 +431,19 @@ export function buildCustomerLeads(orders: StoreOrder[], events: AnalyticsEvent[
 }
 
 function buildFunnel(events: AnalyticsEvent[], orders: StoreOrder[]) {
-  const pageVisitors = new Set(events.map((event) => event.visitorId)).size;
+  const pageVisitors = new Set(events.filter(isPageView).map((event) => event.visitorId)).size;
   const productViewers = new Set(events.filter((event) => event.type === "product_view").map((event) => event.visitorId)).size;
-  const checkoutStarters = new Set(events.filter((event) => /checkout_start|begin_checkout|commerce_click|contact_inquiry/.test(event.type)).map((event) => event.visitorId)).size;
+  const bagUsers = new Set(events.filter((event) => event.type === "add_to_cart").map((event) => event.visitorId)).size;
+  const checkoutStarters = new Set(events.filter((event) => event.type === "checkout_start" || event.type === "begin_checkout").map((event) => event.visitorId)).size;
   const rows = [
     { label: "访问网站", value: pageVisitors },
     { label: "浏览产品", value: productViewers },
-    { label: "进入询盘/结账", value: checkoutStarters },
+    { label: "加入购物袋", value: bagUsers },
+    { label: "进入结账（含直接入口）", value: checkoutStarters },
     { label: "创建订单", value: orders.length },
-    { label: "完成付款", value: orders.filter((order) => ["paid", "processing", "shipped", "delivered", "completed"].includes(order.status)).length },
+    { label: "确认付款", value: orders.filter(isPaidOrder).length },
   ];
-  return rows.map((row, index) => ({ ...row, conversion: index === 0 ? 100 : rows[index - 1].value ? Math.round((row.value / rows[index - 1].value) * 1000) / 10 : 0 }));
+  return rows;
 }
 
 function countBy(values: string[]) {

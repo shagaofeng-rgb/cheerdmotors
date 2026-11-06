@@ -19,8 +19,9 @@ function first(value: string | string[] | undefined) {
 
 export function parseAdminListQuery(params: Record<string, string | string[] | undefined>, defaultPageSize = 20): AdminListQuery {
   const size = Number(first(params.pageSize));
+  const page = Number(first(params.page));
   return {
-    page: Math.max(1, Number(first(params.page)) || 1),
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
     pageSize: [10, 20, 25, 50, 100].includes(size) ? size : defaultPageSize,
     search: first(params.search).trim().slice(0, 120),
     country: first(params.country).trim().slice(0, 80),

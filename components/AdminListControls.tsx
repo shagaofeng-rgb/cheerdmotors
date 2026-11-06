@@ -9,13 +9,13 @@ export function AdminListControls({ action, query, countries = [], channels = []
       {query.range ? <input type="hidden" name="range" value={query.range} /> : null}
       {query.start ? <input type="hidden" name="start" value={query.start} /> : null}
       {query.end ? <input type="hidden" name="end" value={query.end} /> : null}
-      <input name="search" defaultValue={query.search} placeholder="搜索访客、页面、来源或产品" />
+      <input name="search" aria-label="搜索" defaultValue={query.search} placeholder="搜索访客、页面、来源或产品" />
       {countries.length ? <select name="country" defaultValue={query.country}><option value="">全部国家/地区</option>{countries.map((value) => <option key={value}>{value}</option>)}</select> : null}
       {channels.length ? <select name="channel" defaultValue={query.channel}><option value="">全部渠道</option>{channels.map((value) => <option key={value}>{value}</option>)}</select> : null}
       {classifications.length ? <select name="classification" defaultValue={query.classification}><option value="">全部客户分类</option>{classifications.map((value) => <option key={value}>{value}</option>)}</select> : null}
       {statuses.length ? <select name="status" defaultValue={query.status}><option value="">全部状态</option>{statuses.map((value) => <option key={value}>{value}</option>)}</select> : null}
       {sortOptions.length ? <select name="sort" defaultValue={query.sort || sortOptions[0].value}>{sortOptions.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select> : null}
-      <select name="pageSize" defaultValue={query.pageSize}>{pageSizes.map((size) => <option value={size} key={size}>{size} 条/页</option>)}</select>
+      <select name="pageSize" aria-label="每页条数" defaultValue={query.pageSize}>{pageSizes.map((size) => <option value={size} key={size}>{size} 条/页</option>)}</select>
       <button type="submit">筛选</button>
       <Link className="admin-link-button" href={action}>清除</Link>
     </form>

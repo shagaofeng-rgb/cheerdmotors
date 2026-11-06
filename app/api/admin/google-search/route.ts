@@ -17,8 +17,8 @@ export async function POST(request: Request) {
   try {
     await syncGoogleSearchConsole(formData);
     return Response.redirect(new URL("/admin/google-rankings?sync=ok", request.url), 303);
-  } catch (error) {
-    const message = encodeURIComponent(error instanceof Error ? error.message : "Google Search Console sync failed.");
-    return Response.redirect(new URL(`/admin/google-rankings?sync=error&message=${message}`, request.url), 303);
+  } catch {
+    console.error("google_search_manual_sync_failed");
+    return Response.redirect(new URL("/admin/google-rankings?sync=error", request.url), 303);
   }
 }

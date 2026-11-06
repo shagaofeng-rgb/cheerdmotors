@@ -22,7 +22,7 @@ function normalizedPostTitle(value: string) {
  * repeated titles in the XML sitemap. Google can then focus on the best,
  * most recently updated version without deleting any CMS records.
  */
-export function indexablePosts(posts: ContentPost[]) {
+export function indexablePosts<T extends Pick<ContentPost, "type" | "title" | "updatedAt">>(posts: T[]) {
   const seenBlogTitles = new Set<string>();
   return [...posts]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -37,23 +37,23 @@ export function indexablePosts(posts: ContentPost[]) {
     });
 }
 
-export function isDuplicateBlogPost(post: ContentPost, posts: ContentPost[]) {
+export function isDuplicateBlogPost(post: ContentPost, posts: Pick<ContentPost, "id" | "type" | "title" | "updatedAt">[]) {
   return post.type === "blog" && !indexablePosts(posts).some((candidate) => candidate.id === post.id);
 }
 
-export function uniquePostSeoTitle(post: ContentPost, posts: ContentPost[]) {
+export function uniquePostSeoTitle(post: ContentPost, posts: Pick<ContentPost, "id" | "title" | "seoTitle">[]) {
   const title = post.seoTitle || post.title;
   const collision = posts.some((candidate) => candidate.id !== post.id && candidate.title !== post.title && (candidate.seoTitle || candidate.title) === title);
   return collision ? `${post.title} | COWIN` : title;
 }
 
-export function adjacentReading(post: ContentPost, posts: ContentPost[]) {
+export function adjacentReading<T extends Pick<ContentPost, "id" | "publishDate">>(post: ContentPost, posts: T[]) {
   const ordered = [...posts].sort((a, b) => a.publishDate.localeCompare(b.publishDate) || a.id.localeCompare(b.id));
   const position = ordered.findIndex((candidate) => candidate.id === post.id);
   if (position < 0) return [];
   // Neighbours create a crawlable path through the archive, including older posts.
   return [ordered[position - 1], ordered[position + 1], ordered[position - 2], ordered[position + 2]]
-    .filter((candidate): candidate is ContentPost => Boolean(candidate))
+    .filter((candidate): candidate is T => Boolean(candidate))
     .slice(0, 3);
 }
 

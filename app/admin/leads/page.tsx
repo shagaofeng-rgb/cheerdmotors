@@ -4,7 +4,6 @@ import { buildCustomerLeads } from "@/lib/backendStore";
 import { readAnalyticsEvents, readStoreOrders } from "@/lib/commerceStore";
 import { AdminListControls, AdminPagination } from "@/components/AdminListControls";
 import { paginate, parseAdminListQuery } from "@/lib/adminList";
-import { isRealEvent } from "@/lib/trafficAnalytics";
 import AdminTimeFilter from "@/components/AdminTimeFilter";
 import { parseAdminTimeFilter } from "@/lib/adminTimeFilter";
 
@@ -15,7 +14,7 @@ export default async function AdminLeadsPage({ searchParams }: { searchParams: P
   const query = parseAdminListQuery(params, 25);
   const timeFilter = parseAdminTimeFilter(params);
   const [orders, events] = await Promise.all([readStoreOrders(), readAnalyticsEvents()]);
-  const leads = buildCustomerLeads(orders, events.filter(isRealEvent)).filter((lead) => {
+  const leads = buildCustomerLeads(orders, events).filter((lead) => {
     const needle = query.search.toLowerCase();
     const time = new Date(lead.lastActiveTime).getTime();
     return time >= timeFilter.from.getTime() && time <= timeFilter.to.getTime() && (!needle || `${lead.name} ${lead.email} ${lead.interestedProducts.join(" ")} ${lead.trafficSource}`.toLowerCase().includes(needle));

@@ -48,7 +48,7 @@ test("XCEED variant, gallery dialog, bag and checkout stay in sync", async ({ pa
   await page.keyboard.press("Escape");
   await expect(zoom).toBeFocused();
   await page.getByRole("button", { name: "Increase quantity" }).click();
-  const buy = page.getByRole("link", { name: "Buy now" });
+  const buy = page.getByRole("link", { name: "Request order" });
   await expect(buy).toHaveAttribute("href", /quantity=2&variantId=xceed-72v-orange/);
   await page.getByRole("button", { name: "Add to bag" }).click();
   const cart = page.getByRole("dialog", { name: "Shopping cart" });
@@ -57,5 +57,28 @@ test("XCEED variant, gallery dialog, bag and checkout stay in sync", async ({ pa
   await buy.click();
   await expect(page.getByRole("heading", { name: "Order summary" })).toBeVisible();
   await expect(page.locator(".cw-order-summary")).toContainText("72V Blaze Orange");
-  await expect(page.locator("input[name=quantity]")).toHaveValue("2");
+  await expect(page.locator(".cw-order-summary")).toContainText("Qty 2");
+});
+
+test("collapsed desktop nav, mobile bag keyboard and reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/products/xceed");
+  const menu = page.getByRole("button", { name: "Open menu" });
+  await expect(menu).toBeVisible();
+  expect((await menu.boundingBox())!.x).toBeGreaterThan(1020);
+  expect(await page.locator("html").evaluate((root) => getComputedStyle(root).scrollBehavior)).toBe("auto");
+  await page.setViewportSize({ width: 320, height: 800 });
+  const opener = page.getByRole("button", { name: "Open cart, 0 items" });
+  await opener.click();
+  const cart = page.getByRole("dialog", { name: "Shopping cart" });
+  const close = cart.getByRole("button", { name: "Close cart" });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(cart.getByRole("link", { name: "Browse products" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(cart).not.toBeVisible();
+  await expect(opener).toBeFocused();
 });

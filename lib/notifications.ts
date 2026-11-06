@@ -1,4 +1,5 @@
-import { appendStoreLine, readStoreLines } from "@/lib/durableStore";
+import { createHash } from "node:crypto";
+import { appendStoreLine, appendStoreLineOnce, readStoreLines, requireCustomerStorage } from "@/lib/durableStore";
 
 const NOTIFICATION_LOG_FILE = "notification-log.jsonl";
 const NEWSLETTER_FILE = "newsletter-subscribers.jsonl";
@@ -20,7 +21,19 @@ export type CustomerNotificationPayload = {
   orderId?: string;
 };
 
-export type InquiryNotificationPayload = CustomerNotificationPayload;
+type NotificationLog = {
+  type: CustomerSubmissionKind;
+  reference?: string;
+  status: "started" | "accepted" | "sent" | "failed" | "skipped";
+  reason?: string;
+  startedAt: string;
+  completedAt?: string;
+  providerId?: string;
+};
+
+export function readNotificationHistory(limit = 30) {
+  return readStoreLines<NotificationLog>(NOTIFICATION_LOG_FILE, limit);
+}
 
 function value(key: string) {
   return (process.env[key] || "").trim();
@@ -58,11 +71,11 @@ function submissionText(kind: CustomerSubmissionKind, payload: CustomerNotificat
   return `New COWIN ${submissionLabel(kind)}\n${payload.orderId ? `Order ID: ${payload.orderId}\n` : ""}Name: ${payload.name}\nEmail: ${payload.email}\nPhone: ${payload.phone}\nCompany: ${payload.company}\nCountry: ${payload.country}\nProduct: ${payload.product}\nPage: ${payload.page}${payload.address ? `\nShipping address:\n${payload.address}` : ""}\nMessage:\n${payload.message}`;
 }
 
-async function sendResendEmail(kind: CustomerSubmissionKind, payload: CustomerNotificationPayload) {
+async function sendResendEmail(kind: CustomerSubmissionKind, reference: string, payload: CustomerNotificationPayload) {
   const status = notificationStatus();
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${value("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${value("RESEND_API_KEY")}`, "Content-Type": "application/json", "Idempotency-Key": `cowin/${kind}/${reference}` },
     body: JSON.stringify({
       from: status.from,
       to: [status.to],
@@ -72,44 +85,61 @@ async function sendResendEmail(kind: CustomerSubmissionKind, payload: CustomerNo
       reply_to: payload.email || undefined,
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(4_000),
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(String(result.message || result.error || `Resend failed: ${response.status}`));
-  return result;
+  const result = await response.json().catch(() => ({})) as { id?: unknown };
+  return { status: response.status, providerId: response.ok && typeof result.id === "string" ? result.id : undefined };
 }
 
-export async function notifyCustomerSubmission(kind: CustomerSubmissionKind, payload: CustomerNotificationPayload) {
-  const status = notificationStatus();
+export async function notifyCustomerSubmission(kind: CustomerSubmissionKind, reference: string, payload: CustomerNotificationPayload) {
   const startedAt = new Date().toISOString();
-  if (!status.deliveryConfigured) {
-    const reason = !status.resendConfigured ? "RESEND_API_KEY missing" : "RESEND_FROM missing";
-    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: kind, status: "skipped", provider: "resend", reason, startedAt, to: status.to });
-    return { ok: false, skipped: true, reason };
-  }
+  const entry = { type: kind, reference, startedAt };
+  const log = async (status: NotificationLog["status"], extra?: { providerId?: string; reason?: string }) => {
+    const row = { ...entry, status, ...extra, ...(status === "started" ? {} : { completedAt: new Date().toISOString() }) };
+    try { await appendStoreLine(NOTIFICATION_LOG_FILE, row); }
+    catch { console.error("notification_status_not_saved", { kind, reference, status }); }
+    if (status === "failed" || status === "skipped") console.error("notification_unavailable", { kind, reference, reason: extra?.reason });
+  };
   try {
-    const result = await sendResendEmail(kind, payload);
-    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: kind, status: "sent", provider: "resend", startedAt, completedAt: new Date().toISOString(), to: status.to });
-    return { ok: true, skipped: false, result };
-  } catch (error) {
-    await appendStoreLine(NOTIFICATION_LOG_FILE, { type: kind, status: "failed", provider: "resend", startedAt, completedAt: new Date().toISOString(), to: status.to, error: error instanceof Error ? error.message : "Unknown error" });
-    return { ok: false, skipped: false, reason: error instanceof Error ? error.message : "Unknown error" };
+    const claim = await appendStoreLineOnce("notification-attempts.jsonl", { ...entry, idempotencyKey: `${kind}-${reference}` });
+    if (!claim.created) return "already_processed";
+    const config = notificationStatus();
+    if (!config.deliveryConfigured) {
+      await log("skipped", { reason: !config.resendConfigured ? "RESEND_API_KEY missing" : "RESEND_FROM missing" });
+      return "saved";
+    }
+    await log("started");
+    let reason = "transport_unavailable";
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const result = await sendResendEmail(kind, reference, payload);
+        if (result.providerId) {
+          await log("accepted", { providerId: result.providerId });
+          return "accepted";
+        }
+        reason = `provider_http_${result.status}`;
+        if (result.status !== 429 && result.status < 500) break;
+      } catch {
+        reason = "transport_unavailable";
+      }
+      if (!attempt) await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+    await log("failed", { reason });
+  } catch {
+    console.error("notification_claim_unavailable", { kind, reference });
   }
-}
-
-export function notifyInquiry(payload: InquiryNotificationPayload) {
-  return notifyCustomerSubmission("inquiry", payload);
-}
-
-export function notifyOrder(payload: CustomerNotificationPayload) {
-  return notifyCustomerSubmission("order", payload);
+  return "saved";
 }
 
 export async function saveNewsletterSubscriber(email: string, source = "footer") {
   const cleanEmail = email.trim().toLowerCase().slice(0, 180);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: "Invalid email" };
-  const existing = await readStoreLines<{ email?: string }>(NEWSLETTER_FILE);
+  requireCustomerStorage();
+  const idempotencyKey = createHash("sha256").update(cleanEmail).digest("hex");
+  const existing = await readStoreLines<{ email?: string; idempotencyKey?: string }>(NEWSLETTER_FILE);
   if (existing.some((subscriber) => subscriber.email?.trim().toLowerCase() === cleanEmail)) return { ok: true, alreadySubscribed: true };
-  await appendStoreLine(NEWSLETTER_FILE, { id: `newsletter-${Date.now()}`, email: cleanEmail, source, createdAt: new Date().toISOString(), consent: true });
-  const notification = await notifyCustomerSubmission("newsletter", { name: "Newsletter subscriber", email: cleanEmail, phone: "", company: "", country: "", product: "Product updates", message: `Subscription source: ${source}`, page: source, createdAt: new Date().toISOString() });
-  return { ok: true, notification: notification.ok ? "sent" : "saved" };
+  const createdAt = new Date().toISOString();
+  const { row } = await appendStoreLineOnce(NEWSLETTER_FILE, { id: `newsletter-${idempotencyKey.slice(0, 24)}`, idempotencyKey, email: cleanEmail, source, createdAt, consent: true });
+  const notification = await notifyCustomerSubmission("newsletter", row.id, { name: "Newsletter subscriber", email: cleanEmail, phone: "", company: "", country: "", product: "Product updates", message: `Subscription source: ${row.source}`, page: row.source, createdAt: row.createdAt });
+  return { ok: true, notification };
 }

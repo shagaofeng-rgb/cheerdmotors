@@ -107,7 +107,8 @@ test("SEO, accessibility and error handling are present", async ({ page, request
     expect(await response.text(), route).toMatch(/<link rel="canonical" href="https:\/\/cheerdmotors\.com/);
   }
   await page.goto("/contact", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".contact-form label")).toHaveCount(7);
+  await expect(page.getByLabel("Inquiry type")).toBeVisible();
+  await expect(page.getByLabel("How can we help?")).toBeVisible();
   await page.goto("/does-not-exist-audit", { waitUntil: "domcontentloaded" });
   await expect(page.locator("h1")).toHaveText("This page is not available.");
 });

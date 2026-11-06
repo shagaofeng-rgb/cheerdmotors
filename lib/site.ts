@@ -12,7 +12,7 @@ export type ProductSlug =
 export type CheckoutProductSlug = ProductSlug;
 
 export type SiteProduct = {
-  slug: ProductSlug;
+  slug: string;
   name: string;
   category: string;
   categorySlug?: string;
@@ -46,6 +46,12 @@ export type SiteProduct = {
   warranty?: string;
   faq?: Array<{ question: string; answer: string }>;
   relatedIds?: ProductSlug[];
+  allowCart?: boolean;
+  allowDirectOrder?: boolean;
+  updatedAt?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  minimumOrderQuantity?: number;
 };
 
 export const products: Record<ProductSlug, SiteProduct> = {

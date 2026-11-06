@@ -1,6 +1,10 @@
-import { appendStoreLine, readStoreLines, writeStoreLines } from "@/lib/durableStore";
-import type { CheckoutProductSlug } from "@/lib/site";
-import { getStorefrontProduct } from "@/lib/storefrontCatalog";
+import { randomBytes, randomUUID } from "node:crypto";
+import { appendStoreLine, appendStoreLineOnce, findStoreRequest, readStoreLines, requireCustomerStorage, updateStoreLine } from "@/lib/durableStore";
+import { listStorefrontProducts } from "@/lib/storefrontCatalog";
+import { checkoutSubtotal, validCheckoutQuantity, type CheckoutLine, type CheckoutSelection } from "@/lib/checkout";
+import { CustomerRequestError, requestDigest } from "@/lib/customerRequests";
+import { readInquiryEvents } from "@/lib/inquiries";
+import { isPageView, isRealEvent, normalizePageView } from "@/lib/trafficAnalytics";
 
 const ORDERS_FILE = "orders.jsonl";
 const EVENTS_FILE = "analytics-events.jsonl";
@@ -26,7 +30,7 @@ export type PaymentMethod = "card" | "bank_transfer" | "manual_quote";
 
 export type StoreOrder = {
   id: string;
-  productSlug: CheckoutProductSlug;
+  productSlug: string;
   productName: string;
   variantId?: string;
   variantLabel?: string;
@@ -75,7 +79,18 @@ export type StoreOrder = {
   createdAt: string;
   updatedAt: string;
   idempotencyKey?: string;
+  requestDigest?: string;
+  receiptToken?: string;
+  items?: CheckoutLine[];
 };
+
+export function isPaidOrder(order: StoreOrder) {
+  return (order.gatewayStatus === "success" && !["refunded", "cancelled", "failed"].includes(order.status)) || order.status === "paid";
+}
+
+export function orderItemLabels(order: StoreOrder) {
+  return order.items?.length ? order.items.map((item) => `${item.productName} × ${item.quantity}`) : [`${order.productName} × ${order.quantity}`];
+}
 
 export type AnalyticsEvent = {
   id: string;
@@ -146,13 +161,8 @@ function compactTimestamp(date: Date) {
   return [date.getUTCFullYear(), pad(date.getUTCMonth() + 1), pad(date.getUTCDate()), pad(date.getUTCHours()), pad(date.getUTCMinutes()), pad(date.getUTCSeconds())].join("");
 }
 
-async function generateStoreOrderId() {
-  const existing = new Set((await readStoreOrders()).map((order) => order.id));
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const candidate = `CM${compactTimestamp(new Date())}${Math.floor(100000 + Math.random() * 900000)}`;
-    if (!existing.has(candidate)) return candidate;
-  }
-  return `CM${compactTimestamp(new Date())}${Date.now().toString().slice(-6)}`;
+function generateStoreOrderId() {
+  return `CM${compactTimestamp(new Date())}${randomBytes(8).toString("hex").toUpperCase()}`;
 }
 
 function withOrderDefaults(order: StoreOrder): StoreOrder {
@@ -169,51 +179,75 @@ function withOrderDefaults(order: StoreOrder): StoreOrder {
   };
 }
 
-export async function createStoreOrder(input: {
-  productSlug: CheckoutProductSlug;
-  variantId?: string;
-  quantity: number;
-  paymentMethod?: PaymentMethod;
-  customer: StoreOrder["customer"];
-  checkout?: Partial<StoreOrder["checkout"]>;
-  idempotencyKey?: string;
-}) {
-  if (input.idempotencyKey) {
-    const existing = (await readStoreOrders()).find((order) => order.idempotencyKey === input.idempotencyKey);
-    if (existing) return existing;
+export async function resolveCheckoutItems(selections: CheckoutSelection[], fresh = false): Promise<CheckoutLine[]> {
+  const catalog = new Map((await listStorefrontProducts(fresh)).map((item) => [item.slug, item]));
+  const lines = new Map<string, CheckoutLine>();
+  const productQuantities = new Map<string, number>();
+  for (const selection of selections) {
+    const product = catalog.get(selection.productSlug);
+    if (!product || product.allowDirectOrder === false) throw new CustomerRequestError("A product in your selection is not available to order.");
+    const variant = selection.variantId ? product.variants?.find((item) => item.id === selection.variantId) : product.variants?.[0];
+    if (selection.variantId && !variant) throw new CustomerRequestError(`${product.name}: the selected option is not available.`);
+    const lineKey = `${product.slug}:${variant?.id || ""}`;
+    const quantity = (lines.get(lineKey)?.quantity || 0) + selection.quantity;
+    const totalQuantity = (productQuantities.get(product.slug) || 0) + selection.quantity;
+    const inventory = product.stockStatus === "out_of_stock" ? 0 : product.inventory ?? 0;
+    if (!validCheckoutQuantity(quantity) || quantity > (variant?.inventory ?? inventory) || totalQuantity > inventory) {
+      throw new CustomerRequestError(`${product.name}: the requested quantity is not available. Update your selection and try again.`);
+    }
+    const unitPrice = variant?.priceAmount ?? product.priceAmount;
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) throw new CustomerRequestError(`${product.name}: request a quote for current pricing.`);
+    productQuantities.set(product.slug, totalQuantity);
+    lines.set(lineKey, { productSlug: product.slug, variantId: variant?.id, variantLabel: variant?.label || "Standard", quantity, productName: product.name, sku: variant?.sku || product.sku, image: variant?.image || product.image, unitPrice, subtotal: Math.round(unitPrice * 100) * quantity / 100 });
   }
-  const product = await getStorefrontProduct(input.productSlug);
-  if (!product) throw new Error("Product is unavailable");
-  const variant = product.variants?.find((item) => item.id === input.variantId) || product.variants?.[0] || null;
-  const quantity = Math.max(1, Math.min(99, Number(input.quantity || 1)));
-  const availableInventory = variant?.inventory ?? product.inventory ?? 99;
-  const finalQuantity = Math.min(quantity, Math.max(0, availableInventory));
-  if (finalQuantity < 1) throw new Error("Product is out of stock");
-  const unitPrice = variant?.priceAmount || product.priceAmount;
-  const subtotal = unitPrice * finalQuantity;
+  return [...lines.values()];
+}
+
+export async function createStoreOrder(input: {
+  selections: CheckoutSelection[];
+  expectedSubtotalCents?: number;
+  customer: StoreOrder["customer"];
+  idempotencyKey: string;
+}) {
+  requireCustomerStorage();
+  const digest = requestDigest([input.customer, input.selections, input.expectedSubtotalCents]);
+  const verify = (order: StoreOrder) => {
+    if (order.requestDigest !== digest) throw new CustomerRequestError("This request has already been used. Refresh before creating a new order.", 409);
+    return order;
+  };
+  const existing = await findStoreRequest<StoreOrder>(ORDERS_FILE, input.idempotencyKey);
+  if (existing) return { order: verify(existing), created: false };
+  const items = await resolveCheckoutItems(input.selections, true);
+  const first = items[0];
+  if (!first) throw new CustomerRequestError("Choose at least one product.");
+  const subtotal = checkoutSubtotal(items);
+  if (input.expectedSubtotalCents !== undefined && input.expectedSubtotalCents !== Math.round(subtotal * 100)) {
+    throw new CustomerRequestError("Prices changed since this page opened. Reload the order summary and review it before submitting.", 409);
+  }
   const now = new Date().toISOString();
-  const order: StoreOrder = {
-    id: await generateStoreOrderId(),
-    productSlug: input.productSlug,
-    productName: product.name,
-    variantId: variant?.id,
-    variantLabel: variant?.label,
-    variantSku: variant?.sku,
-    quantity: finalQuantity,
-    unitPrice,
+  const order = {
+    id: generateStoreOrderId(),
+    productSlug: first.productSlug,
+    productName: first.productName,
+    variantId: first.variantId,
+    variantLabel: first.variantLabel,
+    variantSku: first.sku,
+    quantity: items.reduce((total, item) => total + item.quantity, 0),
+    unitPrice: first.unitPrice,
+    items,
     currency: "USD",
     subtotal,
     shippingEstimate: 0,
     total: subtotal,
     status: "pending_payment",
-    paymentMethod: input.paymentMethod || "manual_quote",
-    paymentGateway: input.paymentMethod === "card" ? "card_gateway" : "manual",
+    paymentMethod: "manual_quote",
+    paymentGateway: "manual",
     gatewayStatus: "not_submitted",
     paymentId: "",
     transactionId: "",
     refundStatus: "",
     trackingNumber: "",
-    logisticsStatus: "Order received. Waiting for payment confirmation.",
+    logisticsStatus: "Order request received. Awaiting review; no payment collected.",
     shipmentStatus: "unshipped",
     logisticsProvider: "",
     trackingUrl: "",
@@ -223,21 +257,19 @@ export async function createStoreOrder(input: {
     customerVisibleNote: "",
     customer: input.customer,
     checkout: {
-      contact: input.checkout?.contact || input.customer.email,
-      firstName: input.checkout?.firstName || "",
-      lastName: input.checkout?.lastName || "",
-      city: input.checkout?.city || "",
-      state: input.checkout?.state || "",
-      zip: input.checkout?.zip || "",
-      shippingMethod: input.checkout?.shippingMethod || "quote_after_order",
-      marketingOptIn: Boolean(input.checkout?.marketingOptIn),
+      contact: input.customer.email,
+      firstName: "", lastName: "", city: "", state: "", zip: "",
+      shippingMethod: "quote_after_order",
+      marketingOptIn: false,
     },
     createdAt: now,
     updatedAt: now,
     idempotencyKey: input.idempotencyKey,
-  };
-  await appendStoreLine(ORDERS_FILE, order);
-  return order;
+    requestDigest: digest,
+    receiptToken: randomUUID(),
+  } satisfies StoreOrder;
+  const result = await appendStoreLineOnce(ORDERS_FILE, order);
+  return { order: verify(result.row), created: result.created };
 }
 
 export async function readStoreOrders() {
@@ -249,15 +281,7 @@ export async function findStoreOrder(orderId: string) {
 }
 
 export async function updateStoreOrder(orderId: string, updater: (order: StoreOrder) => StoreOrder) {
-  const orders = await readStoreOrders();
-  let updated: StoreOrder | null = null;
-  const next = orders.map((order) => {
-    if (order.id !== orderId) return order;
-    updated = updater({ ...order, updatedAt: new Date().toISOString() });
-    return updated;
-  });
-  await writeStoreLines(ORDERS_FILE, next);
-  return updated;
+  return updateStoreLine<StoreOrder>(ORDERS_FILE, orderId, (order) => updater({ ...withOrderDefaults(order), updatedAt: new Date().toISOString() }));
 }
 
 export async function appendAnalyticsEvent(event: AnalyticsEvent) {
@@ -265,7 +289,8 @@ export async function appendAnalyticsEvent(event: AnalyticsEvent) {
 }
 
 export async function readAnalyticsEvents() {
-  return readStoreLines<AnalyticsEvent>(EVENTS_FILE);
+  const [events, inquiries] = await Promise.all([readStoreLines<AnalyticsEvent>(EVENTS_FILE), readInquiryEvents()]);
+  return [...events.map(normalizePageView), ...inquiries].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
 
 export async function readRefundRecords() {
@@ -302,9 +327,8 @@ export async function getCommerceSnapshot(filter?: { from?: Date; to?: Date }) {
     return true;
   };
   const scopedOrders = orders.filter((order) => inside(order.createdAt));
-  const { isRealEvent } = await import("@/lib/trafficAnalytics");
   const scopedEvents = events.filter((event) => inside(event.timestamp) && isRealEvent(event));
-  const paidOrders = scopedOrders.filter((order) => ["paid", "processing", "shipped", "delivered", "completed"].includes(order.status));
+  const paidOrders = scopedOrders.filter(isPaidOrder);
   return {
     metrics: {
       orders: scopedOrders.length,
@@ -312,7 +336,7 @@ export async function getCommerceSnapshot(filter?: { from?: Date; to?: Date }) {
       paidOrders: paidOrders.length,
       revenue: paidOrders.reduce((sum, order) => sum + order.total, 0),
       visitors: new Set(scopedEvents.map((event) => event.visitorId)).size,
-      pageViews: scopedEvents.filter((event) => event.type === "page_view").length,
+      pageViews: scopedEvents.filter(isPageView).length,
     },
     recentOrders: scopedOrders.slice(-12).reverse(),
     recentEvents: scopedEvents.slice(-24).reverse(),

@@ -1,7 +1,7 @@
 import { EditorialIndex } from "@/components/EditorialPages";
 import type { Metadata } from "next";
-import { listPublishedPosts } from "@/lib/backendStore";
-import { absoluteUrl, postPath } from "@/lib/content";
+import { listPublicPostSummaries } from "@/lib/backendStore";
+import { absoluteUrl } from "@/lib/content";
 import { notFound } from "next/navigation";
 import { publicPageNumber } from "@/lib/publicPagination";
 
@@ -22,7 +22,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function BlogPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const page = publicPageNumber(params.page);
-  const allPosts = await listPublishedPosts("blog");
+  const allPosts = await listPublicPostSummaries("blog");
   const totalPages = Math.max(1, Math.ceil(allPosts.length / PAGE_SIZE));
   if (page > totalPages) notFound();
   const posts = allPosts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
