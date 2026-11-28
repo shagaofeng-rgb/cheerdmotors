@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useRef, useState } from "react";
 import CustomerJourneyFields from "@/components/CustomerJourneyFields";
 
-export default function ContactInquiryForm({ products, selectedProduct, initialTopic, fallbackKey }: { products: { slug: string; name: string }[]; selectedProduct: string; initialTopic: string; fallbackKey: string }) {
+export default function ContactInquiryForm({ selectedProduct, initialTopic, fallbackKey }: { selectedProduct: string; initialTopic: string; fallbackKey: string }) {
   const [topic, setTopic] = useState(initialTopic);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<{ success: boolean; text: string } | null>(null);
@@ -52,7 +52,7 @@ export default function ContactInquiryForm({ products, selectedProduct, initialT
     <label><span>Phone</span><input name="phone" type="tel" autoComplete="tel" maxLength={80} /></label>
     <label><span>Company</span><input name="company" autoComplete="organization" maxLength={120} /></label>
     <label><span>Country / Region</span><input name="country" autoComplete="country-name" maxLength={100} /></label>
-    <label><span>Product interest</span><select name="product" defaultValue={selectedProduct}><option value="">Select a product</option>{products.map((item) => <option key={item.slug} value={item.name}>{item.name}</option>)}</select></label>
+    <label><span>Product interest</span><input name="product" defaultValue={selectedProduct} maxLength={180} /></label>
     {topic === "Bulk quote / dealer inquiry" ? <><label><span>Estimated quantity</span><input name="units" inputMode="numeric" maxLength={24} /></label><label><span>Requested delivery date or timeframe</span><input name="deliveryTiming" maxLength={120} /></label></> : null}
     <label className="cw-wide"><span>How can we help?</span><textarea name="message" rows={5} maxLength={2000} required /></label>
     <div className="cw-wide"><button className="cw-button cw-primary" type="submit" disabled={loading}>{loading ? "Submitting…" : "Submit inquiry"} <ArrowRight size={16} /></button></div>

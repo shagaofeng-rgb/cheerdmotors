@@ -100,6 +100,32 @@ test("COWIN branding is consistent across public surfaces", async ({ page, reque
   expect(await rss.text()).not.toMatch(/CHEERDMOTO(?!R)/i);
 });
 
+test("contact email is visible above the form without scripts and preserves inquiry prefill", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  try {
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect((await page.goto("/contact?product=xceed&topic=bulk"))?.status()).toBe(200);
+      const email = page.getByRole("link", { name: "info@cheerdmotos.com", exact: true });
+      await expect(email).toBeInViewport();
+      await expect(email).toHaveAttribute("href", "mailto:info@cheerdmotos.com");
+      const box = (await email.boundingBox())!;
+      const formTitle = (await page.getByRole("heading", { name: "Product inquiry" }).boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(formTitle.y);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      await expect(page.getByLabel("Product interest")).toHaveValue("XCEED");
+      await expect(page.getByLabel("Inquiry type")).toHaveValue("Bulk quote / dealer inquiry");
+      await expect(page.getByLabel("Estimated quantity")).toBeVisible();
+    }
+    await page.goto("/contact?product=Buyer-supplied-model");
+    await expect(page.getByLabel("Product interest")).toHaveValue("Buyer-supplied-model");
+    await page.getByLabel("Product interest").fill("Another model");
+    await expect(page.getByLabel("Product interest")).toHaveValue("Another model");
+  } finally {
+    await page.close();
+  }
+});
+
 test("SEO, accessibility and error handling are present", async ({ page, request }) => {
   for (const route of ["/", "/electric-dirt-bikes", "/electric-bikes", "/electric-wheelchairs", "/accessories", "/search", "/privacy", "/terms", "/checkout"]) {
     const response = await request.get(route);
