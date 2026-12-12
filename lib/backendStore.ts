@@ -239,13 +239,20 @@ export async function listAdminPosts(type?: ContentType) {
   return posts.filter((post) => !type || post.type === type).map(normalizeContentPost).sort((a, b) => b.publishDate.localeCompare(a.publishDate));
 }
 
-export const listPublishedPosts = cache(async function listPublishedPosts(type?: ContentType) {
+import { industryEditions } from "./industryEditions";
+async function publishedCatalog() {
   const posts = (await rawAdminStore(true)).posts;
+  const slugs = new Set(posts.map(item => item.slug));
+  return [...industryEditions.filter(item => !slugs.has(item.slug)), ...posts];
+}
+
+export const listPublishedPosts = cache(async function listPublishedPosts(type?: ContentType) {
+  const posts = (await publishedCatalog());
   return posts.filter((post) => post.status === "published" && (!type || post.type === type)).map(normalizeContentPost).sort((a, b) => b.publishDate.localeCompare(a.publishDate));
 });
 
 export const findPublishedPost = cache(async function findPublishedPost(type: ContentType, slug: string) {
-  const post = (await rawAdminStore(true)).posts.find((item) => item.type === type && item.slug === slug && item.status === "published");
+  const post = (await publishedCatalog()).find((item) => item.type === type && item.slug === slug && item.status === "published");
   return post ? normalizeContentPost(post) : null;
 });
 
@@ -253,7 +260,7 @@ export const findPublishedPost = cache(async function findPublishedPost(type: Co
 export type PublicPostSummary = Pick<ContentPost, "id" | "type" | "slug" | "title" | "excerpt" | "coverImage" | "imageAlt" | "category" | "publishDate" | "updatedAt" | "tags" | "source" | "sourceName" | "seoTitle" | "relatedProductSlugs">;
 
 const cachedArticleSummaries = unstable_cache(async (type: ContentType) => {
-  const posts = (await rawAdminStore(true)).posts;
+  const posts = (await publishedCatalog());
   return posts.filter((post) => post.type === type && post.status === "published").map((row): PublicPostSummary => {
     const { id, slug, title, excerpt, coverImage, imageAlt, category, publishDate, updatedAt, tags, source, sourceName, seoTitle, relatedProductSlugs } = normalizeContentPost({ ...row, content: "" });
     return { id, type, slug, title, excerpt, coverImage, imageAlt, category, publishDate, updatedAt, tags, source, sourceName, seoTitle, relatedProductSlugs };
