@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-cycle-hire-step-through-bike-fit",
+    "slug": "cycle-hire-step-through-bike-fit",
+    "title": "A cycle hire hub needs a bike fit trial before a fleet order",
+    "excerpt": "A rental fleet needs a repeatable handover for different riders. Time how long it takes to find a suitable bicycle and return it to its starting setup.",
+    "coverImage": "/editorial/cycle-hire-step-through-bike-fit.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nThe Vale of Glamorgan Council announced more than £213,000 in support for cycling facilities on 1 December. Five projects are set to benefit, including a family cycle hire hub. The funding news raises a practical question for independent hire operators planning the mix of bicycles they need.\n\n## What happens when one size is in constant demand?\n\nA hire counter can have several bicycles available and still turn a group away. For example, three customers might need the same frame option while the remaining stock suits a different reach. An end-of-day utilisation percentage will hide the refused booking.\n\nWe would log the requested group size, the options offered, the number accepted and the reason for any mismatch. Keep a count of requests that staff could not meet. There is no need to collect names or detailed personal measurements for that tally.\n\n## How would we evaluate a step-through model?\n\nWith the XCITE step-through electric bike, a fleet buyer can compare access to the frame, reach to the controls and the effect of fitted luggage during a supervised fitting. Ask a trained member of staff to document the permitted adjustment range for the exact version under consideration.\n\nReview the unsuccessful fittings alongside the successful ones before deciding how many units to order. The most useful sample bike is the one that tells the operator where a second frame option is needed. COWIN has no announced role in the Welsh projects.",
+    "publishDate": "2026-12-13",
+    "author": "COWIN",
+    "source": "Vale of Glamorgan Council",
+    "tags": [
+      "E-bikes",
+      "Cycle hire",
+      "Fleet sizing"
+    ],
+    "seoTitle": "A cycle hire hub needs a bike fit trial before a fleet order",
+    "seoDescription": "A rental fleet needs a repeatable handover for different riders. Time how long it takes to find a suitable bicycle and return it to its starting setup.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-13T10:15:00+08:00",
+    "updatedAt": "2026-12-13T10:15:00+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/cycle-hire-step-through-bike-fit",
+    "originalTitle": "Vale Secures Cycling Funding Boost Ahead of Tour de France Grand Départ 2027",
+    "originalLanguage": "en",
+    "sourceName": "Vale of Glamorgan Council",
+    "sourceUrl": "https://www.valeofglamorgan.gov.uk/en/our_council/press_and_communications/latest_news/2026/December/Vale-Secures-Cycling-Funding-Boost-Ahead-of-Tour-de-France-Grand-Depart-2027.aspx",
+    "canonicalSourceUrl": "https://www.valeofglamorgan.gov.uk/en/our_council/press_and_communications/latest_news/2026/December/Vale-Secures-Cycling-Funding-Boost-Ahead-of-Tour-de-France-Grand-Depart-2027.aspx",
+    "sourcePublishedAt": "2026-12-01",
+    "sourceFetchedAt": "2026-12-13T10:15:00+08:00",
+    "relatedProductSlugs": [
+      "xcite"
+    ],
+    "imageAlt": "A pair of step-through e-bikes with panniers on a Welsh coastal route"
+  },
+  {
     "id": "news-e-bike-parking-rack-fit",
     "slug": "e-bike-parking-rack-fit",
     "title": "London’s e-bike parking debate starts at the rack for buyers",
