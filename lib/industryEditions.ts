@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-step-through-e-bike-errand-test",
+    "slug": "step-through-e-bike-errand-test",
+    "title": "A better test ride for a step-through electric bike",
+    "excerpt": "An errand ride has several stops. A useful shop demonstration gives the rider time to park, manage a bag and get back on the bike between short trips.",
+    "coverImage": "/editorial/step-through-e-bike-errand-test.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nHertsmere Borough Council announced the launch of Lime’s electric bike hire scheme in Borehamwood. The council highlighted everyday journeys as one reason for the scheme. For someone considering a bike of their own, the interesting part of that journey may be the minute outside the shop.\n\n## Which stop takes the most effort?\n\nAsk a shopper to describe yesterday’s errands in order. A station, a bakery and a front gate suggest three separate moments when the rider needs to get off, deal with belongings and set off again. A single straight ride past the shop misses all three.\n\nAt the dealership, recreate one stop with the bicycle stationary and supported. Ask where the shopper would put a lock and how they would reach a bag. Use the rider’s usual coat and shoes. A coat hem can change how someone steps through a frame.\n\n## Bring the shopping list to the showroom\n\nThe COWIN XCITE step-through electric bike is intended for everyday mobility. We would use the same stop sequence when comparing it with another frame, then ask which movement felt easier and which still took a second attempt.\n\nWrite down the carrying accessories shown on the demonstration bike and check which ones come with the quoted version. A photograph of a fully equipped bike can set expectations about a rack or bag that the purchase price does not cover.",
+    "publishDate": "2026-12-14",
+    "author": "COWIN",
+    "source": "Hertsmere Borough Council",
+    "tags": [
+      "E-bikes",
+      "Cycle hire",
+      "Step-through bikes"
+    ],
+    "seoTitle": "A better test ride for a step-through electric bike",
+    "seoDescription": "An errand ride has several stops. A useful shop demonstration gives the rider time to park, manage a bag and get back on the bike between short trips.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-14T15:46:51+08:00",
+    "updatedAt": "2026-12-14T15:46:51+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/step-through-e-bike-errand-test",
+    "originalTitle": "Official launch of Lime's electric bike hire scheme in Borehamwood",
+    "originalLanguage": "en",
+    "sourceName": "Hertsmere Borough Council",
+    "sourceUrl": "https://www.hertsmere.gov.uk/news/official-launch-of-limes-electric-bike-hire-scheme-in-borehamwood",
+    "canonicalSourceUrl": "https://www.hertsmere.gov.uk/news/official-launch-of-limes-electric-bike-hire-scheme-in-borehamwood",
+    "sourcePublishedAt": "2026-12-07",
+    "sourceFetchedAt": "2026-12-14T15:46:51+08:00",
+    "relatedProductSlugs": [
+      "xcite"
+    ],
+    "imageAlt": "Green low-step electric bicycle with a shopping bag outside local shops near a station"
+  },
+  {
     "id": "news-cycle-hire-step-through-bike-fit",
     "slug": "cycle-hire-step-through-bike-fit",
     "title": "A cycle hire hub needs a bike fit trial before a fleet order",
