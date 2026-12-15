@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-utility-ebike-quote-accessory-costs",
+    "slug": "utility-ebike-quote-accessory-costs",
+    "title": "What belongs in a utility e-bike quote before a rebate?",
+    "excerpt": "Keep the bicycle, cargo accessories and any potential rebate on separate lines. That makes it easier to compare the price you could actually pay.",
+    "coverImage": "/editorial/utility-ebike-quote-accessory-costs.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nThe City of Berkeley says the Ava Bike Electric programme has been extended through 2027. Its December update directs selected applicants to check the programme’s eligible bike list before purchase. A display bike can carry several items that a base model quotation leaves out.\n\n## Which part of the display bike is on the invoice?\n\nA shopper planning to carry groceries may see a rear rack, two panniers and a lock on a store bike. Ask for the exact configuration code and three columns on the quote. Put standard items in the first, optional items in the second and fitting charges in the third.\n\nConsider two offers with the same bike price. One includes the rack but needs an adapter for the intended bag. The other includes the adapter and leaves the rack to the buyer. Comparing the finished setup can reverse the order of the quotes.\n\n## How should a buyer treat an unconfirmed rebate?\n\nFor the COWIN XPLORE utility e-bike, ask which cargo fittings come with the specific version offered. Request the total including any delivery charges before entering potential assistance in a personal budget. Keep that full price visible until eligibility is confirmed.\n\nThe Berkeley announcement gives no assurance that XPLORE or a particular seller qualifies. Check the current programme list, purchase channel and approval terms directly with the administrator before relying on any reduction.",
+    "publishDate": "2026-12-15",
+    "author": "COWIN",
+    "source": "City of Berkeley",
+    "tags": [
+      "E-bikes",
+      "Utility bikes",
+      "Purchase planning"
+    ],
+    "seoTitle": "What belongs in a utility e-bike quote before a rebate?",
+    "seoDescription": "Keep the bicycle, cargo accessories and any potential rebate on separate lines. That makes it easier to compare the price you could actually pay.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-15T09:12:30+08:00",
+    "updatedAt": "2026-12-15T09:12:30+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/utility-ebike-quote-accessory-costs",
+    "originalTitle": "Apply for a subsidy to buy an electric bike | City of Berkeley",
+    "originalLanguage": "en",
+    "sourceName": "City of Berkeley",
+    "sourceUrl": "https://berkeleyca.gov/community-recreation/news/apply-subsidy-buy-electric-bike",
+    "canonicalSourceUrl": "https://berkeleyca.gov/community-recreation/news/apply-subsidy-buy-electric-bike",
+    "sourcePublishedAt": "2026-12-14",
+    "sourceFetchedAt": "2026-12-15T09:12:30+08:00",
+    "relatedProductSlugs": [
+      "xplore"
+    ],
+    "imageAlt": "A dark utility e-bike with a rear rack and a separate pannier and lock on a shop table"
+  },
+  {
     "id": "news-step-through-e-bike-errand-test",
     "slug": "step-through-e-bike-errand-test",
     "title": "A better test ride for a step-through electric bike",
