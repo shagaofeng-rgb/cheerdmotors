@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-utility-e-bike-parking-pannier-clearance",
+    "slug": "utility-e-bike-parking-pannier-clearance",
+    "title": "Will your utility e-bike fit the rack with a pannier on?",
+    "excerpt": "A utility e-bike may fit the rack when empty. Try the same space with a full pannier and another bike parked alongside before choosing your daily setup.",
+    "coverImage": "/editorial/utility-e-bike-parking-pannier-clearance.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nThe City of Sydney has outlined its parking expectations for share bike operators, including the use of designated micromobility parking bays. For someone buying a private bike, a more familiar parking problem often waits at home.\n\n## The last turn into the bike room\n\nImagine coming home with groceries. The front wheel makes it through the gate and the handlebars clear the door. As you turn towards the rack, the rear bag catches the door frame.\n\nComparing the widest part of the bike with the doorway misses the turn. The handlebars and bag pass the frame at different moments and at different heights.\n\n## Try the bag with a load in it\n\nWhen looking at an XPLORE utility e-bike, ask to see the rack and bag combination you intend to use. Check which accessories the price covers. A flat, empty pannier gives a poor idea of the space needed for a week’s shopping.\n\nAt home, an ordinary cardboard box the size of the loaded bag can stand in for it beside the rack. Leave the neighbouring space occupied. Can you still reach the lock and take the bag off without moving someone else’s bike?",
+    "publishDate": "2026-12-16",
+    "author": "COWIN",
+    "source": "City of Sydney",
+    "tags": [
+      "E-bikes",
+      "Utility bikes",
+      "Bicycle parking"
+    ],
+    "seoTitle": "Will your utility e-bike fit the rack with a pannier on?",
+    "seoDescription": "A utility e-bike may fit the rack when empty. Try the same space with a full pannier and another bike parked alongside before choosing your daily setup.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-16T09:53:01+08:00",
+    "updatedAt": "2026-12-16T09:53:01+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/utility-e-bike-parking-pannier-clearance",
+    "originalTitle": "What’s going on with share bikes in Sydney",
+    "originalLanguage": "en",
+    "sourceName": "City of Sydney",
+    "sourceUrl": "https://news.cityofsydney.nsw.gov.au/articles/whats-going-on-with-share-bikes-in-sydney",
+    "canonicalSourceUrl": "https://news.cityofsydney.nsw.gov.au/articles/whats-going-on-with-share-bikes-in-sydney",
+    "sourcePublishedAt": "2026-12-15",
+    "sourceFetchedAt": "2026-12-16T09:53:01+08:00",
+    "relatedProductSlugs": [
+      "xplore"
+    ],
+    "imageAlt": "Black utility e-bike with a tan rear pannier parked in an apartment bicycle bay"
+  },
+  {
     "id": "news-utility-ebike-quote-accessory-costs",
     "slug": "utility-ebike-quote-accessory-costs",
     "title": "What belongs in a utility e-bike quote before a rebate?",
