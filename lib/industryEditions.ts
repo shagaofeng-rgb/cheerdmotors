@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-e-bike-class-tucson-loop",
+    "slug": "e-bike-class-tucson-loop",
+    "title": "Does your e-bike class match the Tucson Loop decision?",
+    "excerpt": "Pima County’s decision refers to two e-bike classes. Before planning a ride, check the version you were offered and the current rules for your route.",
+    "coverImage": "/editorial/e-bike-class-tucson-loop.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nKJZZ reported on December 16 that the Pima County Board of Supervisors had voted to allow Class 1 and Class 2 e-bikes on the Loop in the Tucson area starting January 1. A rider looking at a bike for that route can start by asking the dealer for one document.\n\n## What the picture on a product page leaves out\n\nA shopper can spot a low frame and a rear rack in a photograph. It is much harder to tell when the motor provides assistance. Two versions sold under the same family name can look alike and have different controls.\n\nWe would ask the seller to identify the exact stock code and provide its class label or documentation. Does the motor assist only while the rider pedals? At what speed does that assistance end? Keep the answers with the order.\n\n## How to read an XCITE listing\n\nOur XCITE step-thru electric bike page describes a low frame for everyday trips. That description alone does not establish a class or permission to ride on the Loop.\n\nIf you are hiring a bike, ask the operator for the class of the particular bike reserved for you. Check the current route notice with the local authority, especially if your trip crosses the January changeover.",
+    "publishDate": "2026-12-17",
+    "author": "COWIN",
+    "source": "KJZZ",
+    "tags": [
+      "E-bikes",
+      "Arizona",
+      "Trail access"
+    ],
+    "seoTitle": "Does your e-bike class match the Tucson Loop decision?",
+    "seoDescription": "Pima County’s decision refers to two e-bike classes. Before planning a ride, check the version you were offered and the current rules for your route.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-17T09:17:41+08:00",
+    "updatedAt": "2026-12-17T09:17:41+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/e-bike-class-tucson-loop",
+    "originalTitle": "Pima County approves limited e-bike use on popular walking, cycling path",
+    "originalLanguage": "en",
+    "sourceName": "KJZZ",
+    "sourceUrl": "https://www.kjzz.org/fronteras-desk/2026-12-16/pima-county-approves-limited-e-bike-use-on-popular-walking-cycling-path",
+    "canonicalSourceUrl": "https://www.kjzz.org/fronteras-desk/2026-12-16/pima-county-approves-limited-e-bike-use-on-popular-walking-cycling-path",
+    "sourcePublishedAt": "2026-12-16",
+    "sourceFetchedAt": "2026-12-17T09:17:41+08:00",
+    "relatedProductSlugs": [
+      "xcite"
+    ],
+    "imageAlt": "A pale blue step-through electric bicycle parked beside a paved desert path with cacti"
+  },
+  {
     "id": "news-utility-e-bike-parking-pannier-clearance",
     "slug": "utility-e-bike-parking-pannier-clearance",
     "title": "Will your utility e-bike fit the rack with a pannier on?",
