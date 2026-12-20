@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-electric-bike-programme-handover-cost",
+    "slug": "electric-bike-programme-handover-cost",
+    "title": "What does an e-bike program pay for beyond the bike?",
+    "excerpt": "An e-bike price leaves out part of a community program’s budget. Check what every recipient will take home and what the operator will provide later.",
+    "coverImage": "/editorial/electric-bike-programme-handover-cost.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nWEHO TIMES reported on December 18 that West Hollywood’s e-bike incentive program drew 562 applications for 50 places. The offer included safety equipment and education alongside the bicycles.\n\n## The cost of an extra handover\n\nSuppose a community group compares two offers for the same bike. One shop will hand over all the bikes in a single afternoon. The other includes a second collection date. That can make a difference for participants who work on weekends.\n\nAsk the first shop to price a second handover. Include staff time and the cost of holding uncollected bikes. Both can be missed when the spreadsheet has just one column for price per bike.\n\n## What comes in the box\n\nOur XPLORE electric bike listing names the battery, charger and user documentation. A program buyer can use that list to check what comes with each bike before pricing any additional equipment or instruction.\n\nAsk the supplier which items appear on an individual receipt and who keeps the service contact details after collection. This is a purchasing example. The West Hollywood report does not identify XPLORE as one of its program models.",
+    "publishDate": "2026-12-20",
+    "author": "COWIN",
+    "source": "WEHO TIMES",
+    "tags": [
+      "E-bikes",
+      "Bike programmes",
+      "Community transport"
+    ],
+    "seoTitle": "What does an e-bike program pay for beyond the bike?",
+    "seoDescription": "An e-bike price leaves out part of a community program’s budget. Check what every recipient will take home and what the operator will provide later.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-20T12:37:04+08:00",
+    "updatedAt": "2026-12-20T12:37:04+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/electric-bike-programme-handover-cost",
+    "originalTitle": "562 People Applied for West Hollywood’s E-Bike Incentive Program Offering 50 Free Electric Bikes",
+    "originalLanguage": "en",
+    "sourceName": "WEHO TIMES",
+    "sourceUrl": "https://wehotimes.com/562-people-applied-for-west-hollywoods-e-bike-incentive-program-offering-50-free-electric-bikes/",
+    "canonicalSourceUrl": "https://wehotimes.com/562-people-applied-for-west-hollywoods-e-bike-incentive-program-offering-50-free-electric-bikes/",
+    "sourcePublishedAt": "2026-12-18",
+    "sourceFetchedAt": "2026-12-20T12:37:04+08:00",
+    "relatedProductSlugs": [
+      "xplore"
+    ],
+    "imageAlt": "A utility e-bike with a rear rack outside a bicycle shop on a sunny California street"
+  },
+  {
     "id": "news-e-bike-class-tucson-loop",
     "slug": "e-bike-class-tucson-loop",
     "title": "Does your e-bike class match the Tucson Loop decision?",
