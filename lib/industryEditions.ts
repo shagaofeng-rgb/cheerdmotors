@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-step-through-ebike-commuter-route-test",
+    "slug": "step-through-ebike-commuter-route-test",
+    "title": "Where should a commuter test a step-through e-bike?",
+    "excerpt": "Try getting back on the bike with your usual bag on the rack. A straight stretch of cycle lane leaves out that part of the commute.",
+    "coverImage": "/editorial/step-through-ebike-commuter-route-test.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nOn December 18, New York City announced plans for protected bike lanes and pedestrian improvements around the perimeter of Central Park. The city said work on developing and implementing the changes would begin in 2027.\n\n## Where the rider gets off\n\nThe tightest turn on a trip around the park may be at the apartment gate. There may be a narrow turn, a door to hold open and a short walk to a shared rack.\n\nA useful dealer demo recreates that last part in the shop yard. Give the rider enough room to walk the bike through a turn, park it and get back on. Leave time to try the same sequence with the bag they normally carry.\n\n## What a low frame changes\n\nOur XCITE step-through electric bike has a low entry for everyday errands. A shopper can check whether that opening helps when a load behind the saddle makes swinging a leg over the back awkward.\n\nKeep the route used for today's test separate from proposed improvements on a map. The rider needs a bike that fits the trip home this week.",
+    "publishDate": "2026-12-21",
+    "author": "COWIN",
+    "source": "NYC Mayor’s Office",
+    "tags": [
+      "E-bikes",
+      "Step-through",
+      "Commuting"
+    ],
+    "seoTitle": "Where should a commuter test a step-through e-bike?",
+    "seoDescription": "Try getting back on the bike with your usual bag on the rack. A straight stretch of cycle lane leaves out that part of the commute.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-21T09:27:26+08:00",
+    "updatedAt": "2026-12-21T09:27:26+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/step-through-ebike-commuter-route-test",
+    "originalTitle": "Mayor Mamdani Announces Protected Bike Lanes Around All of Central Park",
+    "originalLanguage": "en",
+    "sourceName": "NYC Mayor’s Office",
+    "sourceUrl": "https://www.nyc.gov/mayors-office/news/2026/12/mayor-mamdani-announces-protected-bike-lanes-around-all-of-centr",
+    "canonicalSourceUrl": "https://www.nyc.gov/mayors-office/news/2026/12/mayor-mamdani-announces-protected-bike-lanes-around-all-of-centr",
+    "sourcePublishedAt": "2026-12-18",
+    "sourceFetchedAt": "2026-12-21T09:27:26+08:00",
+    "relatedProductSlugs": [
+      "xcite"
+    ],
+    "imageAlt": "A cream step-through e-bike beside a separated cycle lane and a park entrance"
+  },
+  {
     "id": "news-electric-bike-programme-handover-cost",
     "slug": "electric-bike-programme-handover-cost",
     "title": "What does an e-bike program pay for beyond the bike?",
