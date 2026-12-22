@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-utility-ebike-route-outbound-return-distance",
+    "slug": "utility-ebike-route-outbound-return-distance",
+    "title": "How many miles does a delivery e-bike cover on the way back?",
+    "excerpt": "Trace the trip home before doubling the outward distance. The nearest entrance to a protected route can be on the other side of the street.",
+    "coverImage": "/editorial/utility-ebike-route-outbound-return-distance.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nOn December 21, Streetsblog NYC highlighted the two-way protected bikeway on Boerum Place in its review of the year’s projects. The route runs along the median and provides an approach to the Brooklyn Bridge.\n\n## The extra stop on the way back\n\nImagine a shop making a five-mile delivery. The rider comes back by a six-mile route that includes a collection at another address. Four trips cover 44 miles. Doubling the outward leg would give the dispatcher 40.\n\nEach collection adds a mile to the ride home. The load changes there too if the rider collects a parcel after making the delivery.\n\n## What to put on the test sheet\n\nWhen assessing the XPLORE utility e-bike, we would record both legs of a typical round and the load carried on each. Put the planned stops on the map before arranging a trial.\n\nCompare the battery reading at the shop after each complete round under similar conditions. The mileage example describes a route to test. It makes no prediction about how far one charge will take the rider.",
+    "publishDate": "2026-12-22",
+    "author": "COWIN",
+    "source": "Streetsblog NYC",
+    "tags": [
+      "E-bikes",
+      "Utility bikes",
+      "Delivery routes"
+    ],
+    "seoTitle": "How many miles does a delivery e-bike cover on the way back?",
+    "seoDescription": "Trace the trip home before doubling the outward distance. The nearest entrance to a protected route can be on the other side of the street.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-22T09:16:35+08:00",
+    "updatedAt": "2026-12-22T09:16:35+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/utility-ebike-route-outbound-return-distance",
+    "originalTitle": "Streetsies 2026: The Best Projects of The Year",
+    "originalLanguage": "en",
+    "sourceName": "Streetsblog NYC",
+    "sourceUrl": "https://nyc.streetsblog.org/2026/12/21/streetsies-2026-the-best-projects-of-the-year",
+    "canonicalSourceUrl": "https://nyc.streetsblog.org/2026/12/21/streetsies-2026-the-best-projects-of-the-year",
+    "sourcePublishedAt": "2026-12-21",
+    "sourceFetchedAt": "2026-12-22T09:16:35+08:00",
+    "relatedProductSlugs": [
+      "xplore"
+    ],
+    "imageAlt": "A blue electric bike with a canvas pannier beside a separated urban cycle path"
+  },
+  {
     "id": "news-step-through-ebike-commuter-route-test",
     "slug": "step-through-ebike-commuter-route-test",
     "title": "Where should a commuter test a step-through e-bike?",
