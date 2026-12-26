@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-utility-ebike-temporary-parking-handover",
+    "slug": "utility-ebike-temporary-parking-handover",
+    "title": "Where will the next rider collect the utility e-bike?",
+    "excerpt": "Before moving a shared e-bike to a temporary store, check who can open the door for the first shift.",
+    "coverImage": "/editorial/utility-ebike-temporary-parking-handover.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nColchester City Council announced an £80,000 refurbishment of its Bike Hub on 23 December. The council scheduled the closure from 10 January 2027 and expects the work to finish by mid-March.\n\n## A key that goes home with the rider\n\nImagine a small delivery business moving two shared bikes into a temporary storeroom. The last rider returns at 8 pm and leaves the bikes inside. The next rider starts at 7 am, an hour before the person with the key arrives.\n\nThat team has two parked bikes and no bike available for the first run. A second set of keys or an agreed handover point could change the morning schedule more than an extra bike would.\n\n## What stays with each bike?\n\nThe XPLORE utility e-bike listing includes a battery and charger. A fleet borrowing space at a second address can label each set and record where it stays overnight. Confirm any charging arrangements with the premises operator.\n\nBefore moving the fleet, ask the early rider to walk through a collection at the intended start time. The useful result is the time at which the bike and its assigned kit are both available.",
+    "publishDate": "2026-12-26",
+    "author": "COWIN",
+    "source": "Colchester City Council",
+    "tags": [
+      "E-bikes",
+      "Utility bikes",
+      "Shift handovers"
+    ],
+    "seoTitle": "Where will the next rider collect the utility e-bike?",
+    "seoDescription": "Before moving a shared e-bike to a temporary store, check who can open the door for the first shift.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-26T09:14:17+08:00",
+    "updatedAt": "2026-12-26T09:14:17+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/utility-ebike-temporary-parking-handover",
+    "originalTitle": "£80,000 investment to improve Colchester Bike Hub and secure its future | Colchester City Council",
+    "originalLanguage": "en",
+    "sourceName": "Colchester City Council",
+    "sourceUrl": "https://www.new.colchester.gov.uk/news/2026/ps80000-investment-improve-colchester-bike-hub-and-secure-its-future",
+    "canonicalSourceUrl": "https://www.new.colchester.gov.uk/news/2026/ps80000-investment-improve-colchester-bike-hub-and-secure-its-future",
+    "sourcePublishedAt": "2026-12-23",
+    "sourceFetchedAt": "2026-12-26T09:14:17+08:00",
+    "relatedProductSlugs": [
+      "xplore"
+    ],
+    "imageAlt": "A utility e-bike with panniers by the gate of a cycle parking hub"
+  },
+  {
     "id": "news-utility-ebike-route-outbound-return-distance",
     "slug": "utility-ebike-route-outbound-return-distance",
     "title": "How many miles does a delivery e-bike cover on the way back?",
