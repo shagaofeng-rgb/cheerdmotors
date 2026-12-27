@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-utility-ebike-charging-positions-by-depot",
+    "slug": "utility-ebike-charging-positions-by-depot",
+    "title": "Where do your e-bikes come back for a charge?",
+    "excerpt": "A fleet can have a spare charging position across town and a queue at the depot where the afternoon riders start.",
+    "coverImage": "/editorial/utility-ebike-charging-positions-by-depot.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nCycle Toronto reported on December 23 that funding for Toronto’s Bike Share expansion would add 500 charging docks and 300 pedal-assist e-bikes. Those figures describe additions to a public network.\n\n## The empty bay across town\n\nA courier company can check its own needs against the return log. Consider a company with two depots and six available charging positions at each. At lunch, eight bikes needing a charge return to the east depot and four to the west.\n\nAll twelve bikes appear to have a place on the company spreadsheet. At the east depot two have to wait. Whether the delay matters depends on when those two bikes are due back out.\n\n## What belongs on the order\n\nFor an XPLORE utility e-bike fleet, mark the return point and the next departure beside each route. Note which bikes actually need a top-up between shifts. A bike that stays overnight can usually wait behind one with a short turnaround.\n\nAsk for the compatible charging equipment and its availability at each depot. Check compatibility with the supplier before counting any public dock as available to your fleet.",
+    "publishDate": "2026-12-27",
+    "author": "COWIN",
+    "source": "Cycle Toronto",
+    "tags": [
+      "E-bikes",
+      "Utility bikes",
+      "Depot charging"
+    ],
+    "seoTitle": "Where do your e-bikes come back for a charge?",
+    "seoDescription": "A fleet can have a spare charging position across town and a queue at the depot where the afternoon riders start.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-27T09:27:20+08:00",
+    "updatedAt": "2026-12-27T09:27:20+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/utility-ebike-charging-positions-by-depot",
+    "originalTitle": "Your City Hall Recap: $9M for Bike Share and e-bike motions",
+    "originalLanguage": "en",
+    "sourceName": "Cycle Toronto",
+    "sourceUrl": "https://www.cycleto.ca/your_city_hall_recap_9m_for_bike_share_and_e-bike_motions",
+    "canonicalSourceUrl": "https://www.cycleto.ca/your_city_hall_recap_9m_for_bike_share_and_e-bike_motions",
+    "sourcePublishedAt": "2026-12-23",
+    "sourceFetchedAt": "2026-12-27T09:27:20+08:00",
+    "relatedProductSlugs": [
+      "xplore"
+    ],
+    "imageAlt": "A utility e-bike with a rear rack parked near a row of bike share docks"
+  },
+  {
     "id": "news-utility-ebike-temporary-parking-handover",
     "slug": "utility-ebike-temporary-parking-handover",
     "title": "Where will the next rider collect the utility e-bike?",
