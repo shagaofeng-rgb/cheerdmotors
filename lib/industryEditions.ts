@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-step-through-ebike-urban-cargo-quote",
+    "slug": "step-through-ebike-urban-cargo-quote",
+    "title": "A step-through e-bike for errands or a cargo bike for work?",
+    "excerpt": "A shopper points to the rear rack and asks if the bike counts as a cargo model. Start by asking what they’ll carry and where they’ll stop.",
+    "coverImage": "/editorial/step-through-ebike-urban-cargo-quote.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nBarcelona City Council’s December 11 announcement distinguishes urban pedal-assist bikes from cargo bikes in a purchase aid programme. The city said the first application round was planned for early 2027. A shop preparing a quote needs to keep the customer’s intended use separate from the programme’s eligibility criteria.\n\n## What to put on the shop floor\n\nFor customers getting on and off at several stops, we’d start with the XCITE step-through e-bike. Its low entry makes the mounting movement easy to demonstrate in the shop. Have the rider try it with the bag they normally carry.\n\nA courier with bulky parcels has a different brief. We’d also show the XPLORE utility frame and ask for the dimensions and weight of the loaded container. Check the mounting points and permitted load for that build before offering it.\n\n## What belongs in the paperwork\n\nNeither a rack nor the word “utility” establishes a subsidy category. A shop should verify the exact configuration against the current local programme before including any expected assistance in a price.\n\nUse the bulk quote option to tell COWIN about your market and expected order. If most customers are urban riders, ask for an XCITE sample and identify any cargo enquiries separately.",
+    "publishDate": "2026-12-28",
+    "author": "COWIN",
+    "source": "Barcelona City Council",
+    "tags": [
+      "E-bikes",
+      "Step-through bikes",
+      "Cargo bikes"
+    ],
+    "seoTitle": "A step-through e-bike for errands or a cargo bike for work?",
+    "seoDescription": "A shopper points to the rear rack and asks if the bike counts as a cargo model. Start by asking what they’ll carry and where they’ll stop.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-28T09:22:59+08:00",
+    "updatedAt": "2026-12-28T09:22:59+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/step-through-ebike-urban-cargo-quote",
+    "originalTitle": "Luz verde a las ayudas para la adquisición de bicicletas eléctricas | Movilidad y transportes | Ajuntament de Barcelona",
+    "originalLanguage": "es",
+    "sourceName": "Barcelona City Council",
+    "sourceUrl": "https://www.barcelona.cat/mobilitat/es/actualidad-y-recursos/noticias/luz-verde-a-las-ayudas-para-la-adquisicion-de-bicicletas-electricas-42223",
+    "canonicalSourceUrl": "https://www.barcelona.cat/mobilitat/es/actualidad-y-recursos/noticias/luz-verde-a-las-ayudas-para-la-adquisicion-de-bicicletas-electricas-42223",
+    "sourcePublishedAt": "2026-12-11",
+    "sourceFetchedAt": "2026-12-28T09:22:59+08:00",
+    "relatedProductSlugs": [
+      "xcite"
+    ],
+    "imageAlt": "A black step-through bicycle by the shop window with a second bike behind it"
+  },
+  {
     "id": "news-utility-ebike-charging-positions-by-depot",
     "slug": "utility-ebike-charging-positions-by-depot",
     "title": "Choosing a utility e-bike for a delivery fleet with two depots",
