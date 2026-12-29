@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-xplus-urban-trail-suspension-demo",
+    "slug": "xplus-urban-trail-suspension-demo",
+    "title": "An XPLUS test ride for the rough part of the commute",
+    "excerpt": "Ask a rider where the bike starts to feel uncomfortable. If the answer is the last mile home along a patched cycle path, you have a useful route for a test ride.",
+    "coverImage": "/editorial/xplus-urban-trail-suspension-demo.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nOn December 9, Mountain Bike Action carried Scott’s launch announcement for the Voltage LE mountain bike. Its suspension details included adjustable progression. Someone coming in with that story on a phone might want that level of adjustment. Another shopper may simply want a gentler ride to work.\n\n## Pick a demo for the second rider\n\nFor a shop serving commuters who mix pavement and easy gravel, we’d start with the XPLUS electric bike. It’s a full-suspension model aimed at comfort on urban trails. Put a short stretch of uneven path on the demo route and ask how the bike feels when the rider stays seated.\n\nThen ride the smooth section back to the shop. Can the customer settle into a comfortable position on both surfaces? That answer is more useful for this sale than a list of race-bike adjustments.\n\n## When to hold off on an order\n\nA rider who wants to tune the suspension for technical mountain trails needs a component list and confirmation of the intended use. We’d hold off on an XPLUS order for that customer.\n\nUse the bulk enquiry option to ask about one XPLUS demo. Include your market, the surfaces your customers ride and the number of bikes you’d consider if the trial goes well.",
+    "publishDate": "2026-12-29",
+    "author": "COWIN",
+    "source": "Mountain Bike Action, carrying a Scott Sports release",
+    "tags": [
+      "E-bikes",
+      "Urban trail",
+      "Suspension"
+    ],
+    "seoTitle": "An XPLUS test ride for the rough part of the commute",
+    "seoDescription": "Ask a rider where the bike starts to feel uncomfortable. If the answer is the last mile home along a patched cycle path, you have a useful route for a test ride.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-29T10:47:12+08:00",
+    "updatedAt": "2026-12-29T10:47:12+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/xplus-urban-trail-suspension-demo",
+    "originalTitle": "Scott Launches All-New Voltage LE eMTB - Mountain Bike Action Magazine",
+    "originalLanguage": "en",
+    "sourceName": "Mountain Bike Action, carrying a Scott Sports release",
+    "sourceUrl": "https://mbaction.com/scott-launches-all-new-voltage-le-emtb/",
+    "canonicalSourceUrl": "https://mbaction.com/scott-launches-all-new-voltage-le-emtb/",
+    "sourcePublishedAt": "2026-12-09",
+    "sourceFetchedAt": "2026-12-29T10:47:12+08:00",
+    "relatedProductSlugs": [
+      "xplus"
+    ],
+    "imageAlt": "Full-suspension electric bike beside a path where paving meets compacted gravel"
+  },
+  {
     "id": "news-step-through-ebike-urban-cargo-quote",
     "slug": "step-through-ebike-urban-cargo-quote",
     "title": "A step-through e-bike for errands or a cargo bike for work?",
