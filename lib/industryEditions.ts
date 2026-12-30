@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-smart-charger-us-plug-dealer-stock",
+    "slug": "smart-charger-us-plug-dealer-stock",
+    "title": "Which e-bike charger should a shop keep in stock?",
+    "excerpt": "A customer brings in an e-bike battery and asks for a spare charger for work. The plug on the wall is the easiest part of that order to identify.",
+    "coverImage": "/editorial/smart-charger-us-plug-dealer-stock.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nRideZoom’s December 21 review of UK, EU and US safety notices included cases involving plugs and chargers. Its count covered several kinds of electric vehicles and accessories. The part that matters at a US bike counter is how a replacement gets matched to a specific bike.\n\n## One stock code, two different checks\n\nThe US Plug option on the COWIN Smart Fast Charger page describes the outlet end. The same page limits fitment to compatible COWIN platforms. Check the approved charger for the battery even if the connector looks familiar.\n\nTake down the bike model, battery part number and original charger reference. If the owner bought a replacement battery last season, use the details on that pack.\n\n## Where to start with a shop order\n\nGroup recent requests by confirmed battery and charger pairing. If most are for one supported combination, price a small first order for it. Keep the unidentified requests off the stock list until the manufacturer confirms compatibility.\n\nUse the bulk quote option to send us the references, your market and the quantities for each pairing. Ask which combinations the US version covers before putting it on the shelf.",
+    "publishDate": "2026-12-30",
+    "author": "COWIN",
+    "source": "RideZoom",
+    "tags": [
+      "E-bikes",
+      "Parts",
+      "Charger fitment"
+    ],
+    "seoTitle": "Which e-bike charger should a shop keep in stock?",
+    "seoDescription": "A customer brings in an e-bike battery and asks for a spare charger for work. The plug on the wall is the easiest part of that order to identify.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-30T10:34:23+08:00",
+    "updatedAt": "2026-12-30T10:34:23+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/smart-charger-us-plug-dealer-stock",
+    "originalTitle": "E-bike and e-scooter recalls in 2026: UK, EU and US safety data",
+    "originalLanguage": "en",
+    "sourceName": "RideZoom",
+    "sourceUrl": "https://ridezoom.co/guides/e-bike-e-scooter-recalls-2026/",
+    "canonicalSourceUrl": "https://ridezoom.co/guides/e-bike-e-scooter-recalls-2026/",
+    "sourcePublishedAt": "2026-12-21",
+    "sourceFetchedAt": "2026-12-30T10:34:23+08:00",
+    "relatedProductSlugs": [
+      "smart-charger"
+    ],
+    "imageAlt": "A charger with a US wall plug and a separate e-bike battery on a shop counter"
+  },
+  {
     "id": "news-xplus-urban-trail-suspension-demo",
     "slug": "xplus-urban-trail-suspension-demo",
     "title": "An XPLUS test ride for the rough part of the commute",
