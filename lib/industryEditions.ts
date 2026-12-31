@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-x-series-replacement-battery-before-recycling",
+    "slug": "x-series-replacement-battery-before-recycling",
+    "title": "Before an e-bike battery goes for recycling, record the part number",
+    "excerpt": "A rider brings in an e-bike with an empty battery rail. The old pack went for recycling last week. Can the shop still identify the right replacement?",
+    "coverImage": "/editorial/x-series-replacement-battery-before-recycling.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nA December 28, 2026 guide from Hey Langley in British Columbia distinguishes collection of whole e-bikes from participating brands and drop-off of batteries alone. A rider can finish that errand before a shop has even seen the bike.\n\n## A small change to the service ticket\n\nFor a replacement inquiry, ask for the bike model and any existing photo of the original pack label. If the pack is already gone, the original sale or service record may still identify the configuration. Leave fitment open if the records don’t settle it.\n\nCOWIN lists the X Series Battery Pack as a replacement for compatible X Series platforms. The listing includes a battery pack. A customer missing the cradle as well needs a separate parts check before the shop gives a complete price.\n\n## Which packs should a dealer stock?\n\nSay six riders ask about replacement packs and four can identify the same confirmed configuration. We’d start a price inquiry for those four and keep the two unidentified bikes separate. A common family name gives you too little to order all six.\n\nChoose the bulk inquiry option and give us the model, pack reference where available, quantity by confirmed configuration and delivery region. Ask about battery shipping to that destination before promising a pickup date.",
+    "publishDate": "2026-12-31",
+    "author": "COWIN",
+    "source": "Hey Langley",
+    "tags": [
+      "E-bikes",
+      "Parts",
+      "Battery fitment"
+    ],
+    "seoTitle": "Before an e-bike battery goes for recycling, record the part number",
+    "seoDescription": "A rider brings in an e-bike with an empty battery rail. The old pack went for recycling last week. Can the shop still identify the right replacement?",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2026-12-31T09:19:38+08:00",
+    "updatedAt": "2026-12-31T09:19:38+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/x-series-replacement-battery-before-recycling",
+    "originalTitle": "Where to recycle the awkward stuff in Langley, A to Z",
+    "originalLanguage": "en",
+    "sourceName": "Hey Langley",
+    "sourceUrl": "https://heylangley.ca/posts/where-to-recycle-unusual-items-langley/",
+    "canonicalSourceUrl": "https://heylangley.ca/posts/where-to-recycle-unusual-items-langley/",
+    "sourcePublishedAt": "2026-12-28",
+    "sourceFetchedAt": "2026-12-31T09:19:38+08:00",
+    "relatedProductSlugs": [
+      "battery-pack"
+    ],
+    "imageAlt": "Removable e-bike battery on a shop counter with an empty bicycle battery mount behind it"
+  },
+  {
     "id": "news-smart-charger-us-plug-dealer-stock",
     "slug": "smart-charger-us-plug-dealer-stock",
     "title": "Which e-bike charger should a shop keep in stock?",
