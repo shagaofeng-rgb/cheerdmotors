@@ -1,6 +1,41 @@
 import type { ContentPost } from "./backendStore";
 export const industryEditions: ContentPost[] = [
   {
+    "id": "news-xplore-utility-ebike-grocery-bag-fit",
+    "slug": "xplore-utility-ebike-grocery-bag-fit",
+    "title": "Will an XPLORE utility e-bike fit the weekly shop?",
+    "excerpt": "A customer has room for one bike in the hall and wants to carry groceries. Take the usual bag to the shop before deciding which bike to order.",
+    "coverImage": "/editorial/xplore-utility-ebike-grocery-bag-fit.webp",
+    "category": "Industry News",
+    "content": "AI-generated illustration of a typical setting. The image does not depict the reported event or a specific product.\n\nBikeBiz reported on 17 December 2026 that Estarli had launched its M20 midtail in the UK for riders who want carrying space but have little room to store a longtail. That’s a familiar choice for a shop with limited floor space too.\n\n## Will a pannier clear the pedals?\n\nOur XPLORE uses a modular utility frame for everyday cargo. It’s the model we’d sample for customers carrying shopping or a work bag. A request to carry a child needs separate confirmation of the approved passenger setup and load limits.\n\nThe standard box lists the bike, battery, charger and documentation. If the deal depends on a particular rack or pannier, get the exact part and its load rating confirmed in writing before quoting the lot.\n\n## Try the turn into the hall\n\nWith the proposed carrier fitted, check the widest point and allow for the turn through the customer’s doorway. A bag can clear the door but still catch the rider’s heel as the pedal comes round. Check both sides on the sample.\n\nUse the bulk quote option to ask about one XPLORE for the shop. Give us the bag dimensions, typical load, destination market and likely first order. Ask for the carrier to be priced separately.",
+    "publishDate": "2027-01-02",
+    "author": "COWIN",
+    "source": "BikeBiz",
+    "tags": [
+      "E-bikes",
+      "Utility bikes",
+      "Cargo fit"
+    ],
+    "seoTitle": "Will an XPLORE utility e-bike fit the weekly shop?",
+    "seoDescription": "A customer has room for one bike in the hall and wants to carry groceries. Take the usual bag to the shop before deciding which bike to order.",
+    "status": "published",
+    "type": "news",
+    "createdAt": "2027-01-02T10:02:40+08:00",
+    "updatedAt": "2027-01-02T10:02:40+08:00",
+    "canonicalUrl": "https://cheerdmotors.com/news/xplore-utility-ebike-grocery-bag-fit",
+    "originalTitle": "Estarli launches M20 midtail e-cargo bike, priced from £2,995 - BikeBiz",
+    "originalLanguage": "en",
+    "sourceName": "BikeBiz",
+    "sourceUrl": "https://bikebiz.com/estarli-launches-m20-midtail-e-cargo-bike-priced-from-2995/",
+    "canonicalSourceUrl": "https://bikebiz.com/estarli-launches-m20-midtail-e-cargo-bike-priced-from-2995/",
+    "sourcePublishedAt": "2026-12-17",
+    "sourceFetchedAt": "2027-01-02T10:02:40+08:00",
+    "relatedProductSlugs": [
+      "xplore"
+    ],
+    "imageAlt": "Utility e-bike parked by a shop entrance with a grocery bag and tape measure"
+  },
+  {
     "id": "news-x-series-replacement-battery-before-recycling",
     "slug": "x-series-replacement-battery-before-recycling",
     "title": "Before an e-bike battery goes for recycling, record the part number",
